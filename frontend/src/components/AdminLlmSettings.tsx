@@ -21,6 +21,7 @@ import {
 import { api } from "../lib/api";
 import { formatRelativeDate } from "../lib/format";
 import type {
+  ApiFormat,
   LlmConfig,
   LlmConfigUpdatePayload,
   LlmTestResult,
@@ -109,7 +110,51 @@ const PROVIDER_PRESETS: ProviderPreset[] = [
   },
 ];
 
-function detectThinkingProtocolClient(baseUrl: string, model: string): Exclude<ThinkingProtocol, "auto"> {
+function normalizeEndpointPreview(
+  baseUrl: string,
+  apiFormat: ApiFormat
+): {
+  root: string;
+  primary: "chat_completions" | "responses";
+  allowFallback: boolean;
+  suffixDetected: string;
+} {
+  const raw = (baseUrl || "").trim();
+  const trimmed = raw.replace(/\/+$/, "");
+  const lower = trimmed.toLowerCase();
+
+  if (lower.endsWith("/responses")) {
+    const root = trimmed.slice(0, -"/responses".length);
+    return {
+      root,
+      primary: apiFormat === "auto" ? "responses" : apiFormat,
+      allowFallback: false,
+      suffixDetected: "/responses",
+    };
+  }
+  if (lower.endsWith("/chat/completions")) {
+    const root = trimmed.slice(0, -"/chat/completions".length);
+    return {
+      root,
+      primary: apiFormat === "auto" ? "chat_completions" : apiFormat,
+      allowFallback: false,
+      suffixDetected: "/chat/completions",
+    };
+  }
+  if (apiFormat === "responses") {
+    return { root: trimmed, primary: "responses", allowFallback: false, suffixDetected: "" };
+  }
+  if (apiFormat === "chat_completions") {
+    return { root: trimmed, primary: "chat_completions", allowFallback: false, suffixDetected: "" };
+  }
+  return { root: trimmed, primary: "chat_completions", allowFallback: true, suffixDetected: "" };
+}
+
+function detectThinkingProtocolClient(
+  baseUrl: string,
+  model: string,
+  resolvedApiFormat: "chat_completions" | "responses"
+): Exclude<ThinkingProtocol, "auto"> {
   const urlL = (baseUrl || "").toLowerCase();
   const modelL = (model || "").toLowerCase();
   if (
@@ -139,6 +184,9 @@ function detectThinkingProtocolClient(baseUrl: string, model: string): Exclude<T
   ) {
     return "openai_reasoning";
   }
+  if (resolvedApiFormat === "responses") {
+    return "openai_reasoning";
+  }
   return "dashscope";
 }
 
@@ -147,10 +195,13 @@ function previewThinkingParams(
   protocol: ThinkingProtocol,
   effort: ReasoningEffort,
   baseUrl: string,
-  model: string
+  model: string,
+  resolvedApiFormat: "chat_completions" | "responses"
 ): { resolvedProtocol: string; params: Record<string, unknown> } {
   const resolvedProtocol =
-    protocol === "auto" ? detectThinkingProtocolClient(baseUrl, model) : protocol;
+    protocol === "auto"
+      ? detectThinkingProtocolClient(baseUrl, model, resolvedApiFormat)
+      : protocol;
 
   if (mode === "auto") {
     return { resolvedProtocol, params: {} };
@@ -163,18 +214,28 @@ function previewThinkingParams(
     return { resolvedProtocol, params: { thinking: { type: enabled ? "enabled" : "disabled" } } };
   }
   if (resolvedProtocol === "openai_reasoning") {
+    const eff = enabled ? effort || "medium" : "none";
     return {
       resolvedProtocol,
-      params: { reasoning_effort: enabled ? effort || "medium" : "none" },
+      params:
+        resolvedApiFormat === "responses"
+          ? { reasoning: { effort: eff } }
+          : { reasoning_effort: eff },
     };
   }
   return { resolvedProtocol, params: {} };
 }
 
+const API_FORMAT_LABELS: Record<string, string> = {
+  auto: "自动适配（推荐）",
+  chat_completions: "Chat Completions (/chat/completions)",
+  responses: "Responses API (/responses)",
+};
+
 const PROTOCOL_LABELS: Record<string, string> = {
   dashscope: "enable_thinking（通义千问 / SiliconFlow / vLLM）",
   volcengine: "thinking.type（火山方舟 / 智谱 GLM / DeepSeek）",
-  openai_reasoning: "reasoning_effort（OpenAI / Gemini / OpenRouter）",
+  openai_reasoning: "reasoning / reasoning_effort（OpenAI / Gemini / OpenRouter）",
 };
 
 export function AdminLlmSettings({ onToast }: AdminLlmSettingsProps) {
@@ -186,6 +247,7 @@ export function AdminLlmSettings({ onToast }: AdminLlmSettingsProps) {
   });
 
   const [baseUrl, setBaseUrl] = useState("https://api.deepseek.com/v1");
+  const [apiFormat, setApiFormat] = useState<ApiFormat>("auto");
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [showApiKey, setShowApiKey] = useState(false);
   const [clearApiKey, setClearApiKey] = useState(false);
@@ -210,6 +272,7 @@ export function AdminLlmSettings({ onToast }: AdminLlmSettingsProps) {
 
   const hydrateForm = (cfg: LlmConfig) => {
     setBaseUrl(cfg.base_url);
+    setApiFormat(cfg.api_format || "auto");
     setApiKeyInput("");
     setClearApiKey(false);
     setModel(cfg.model);
@@ -235,9 +298,22 @@ export function AdminLlmSettings({ onToast }: AdminLlmSettingsProps) {
     }
   }, [config]);
 
+  const endpointPreview = useMemo(
+    () => normalizeEndpointPreview(baseUrl, apiFormat),
+    [baseUrl, apiFormat]
+  );
+
   const thinkingPreview = useMemo(
-    () => previewThinkingParams(thinkingMode, thinkingProtocol, reasoningEffort, baseUrl, model),
-    [thinkingMode, thinkingProtocol, reasoningEffort, baseUrl, model]
+    () =>
+      previewThinkingParams(
+        thinkingMode,
+        thinkingProtocol,
+        reasoningEffort,
+        baseUrl,
+        model,
+        endpointPreview.primary
+      ),
+    [thinkingMode, thinkingProtocol, reasoningEffort, baseUrl, model, endpointPreview.primary]
   );
 
   const buildPayload = (): LlmConfigUpdatePayload | null => {
@@ -280,6 +356,7 @@ export function AdminLlmSettings({ onToast }: AdminLlmSettingsProps) {
 
     return {
       base_url: trimmedUrl,
+      api_format: apiFormat,
       api_key: apiKeyInput.trim() ? apiKeyInput.trim() : null,
       clear_api_key: clearApiKey,
       model: trimmedModel,
@@ -484,9 +561,16 @@ export function AdminLlmSettings({ onToast }: AdminLlmSettingsProps) {
                 {testResult.ok ? "接口连通性验证通过" : "接口连通性测试失败"}
               </span>
             </div>
-            <div className="flex items-center gap-3 font-mono text-[11px] text-ink-500 dark:text-ink-300">
+            <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-ink-500 dark:text-ink-300">
               <span>耗时 {testResult.latency_ms} ms</span>
               <span>模型 {testResult.model}</span>
+              {testResult.api_format_used && (
+                <span className="rounded bg-black/5 px-1.5 py-0.5 dark:bg-white/10">
+                  {testResult.api_format_used === "responses"
+                    ? "Responses API"
+                    : "Chat Completions"}
+                </span>
+              )}
             </div>
           </div>
 
@@ -531,7 +615,7 @@ export function AdminLlmSettings({ onToast }: AdminLlmSettingsProps) {
               接口连接与模型选择
             </h3>
             <p className="mt-1 text-xs text-ink-500">
-              兼容所有 OpenAI Chat Completions 协议服务商，API Key 使用 Fernet 对称加密存储于数据库。
+              同时支持 OpenAI Chat Completions（/chat/completions）与新版 Responses API（/responses），API Key 使用 Fernet 加密存储。
             </p>
           </div>
           <span className="hidden items-center gap-1 rounded-full bg-porcelain-100 px-2.5 py-1 text-[11px] text-ink-500 dark:bg-obsidian-850 dark:text-ink-400 sm:inline-flex">
@@ -574,15 +658,87 @@ export function AdminLlmSettings({ onToast }: AdminLlmSettingsProps) {
           {/* Base URL */}
           <div className="md:col-span-2">
             <label className="mb-1.5 block text-xs font-medium text-ink-700 dark:text-ink-300">
-              API 地址（Base URL）
+              API 地址（Base URL 或完整端点地址）
             </label>
             <input
               type="url"
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
-              placeholder="https://api.deepseek.com/v1"
+              placeholder="https://api.openai.com/v1 或 https://your-gateway/v1/responses"
               className="w-full rounded-xl border border-porcelain-200 bg-porcelain-50 px-3.5 py-2.5 font-mono text-xs text-ink-900 outline-none transition focus:border-garnet-500 dark:border-white/10 dark:bg-obsidian-950 dark:text-ink-100 dark:focus:border-garnet-400"
             />
+            {endpointPreview.root && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-500">
+                <span>请求地址预览：</span>
+                <code className="rounded bg-porcelain-100 px-1.5 py-0.5 font-mono text-[10px] text-ink-700 dark:bg-obsidian-850 dark:text-ink-200">
+                  POST {endpointPreview.root}/
+                  {endpointPreview.primary === "responses" ? "responses" : "chat/completions"}
+                </code>
+                {endpointPreview.allowFallback && (
+                  <span className="text-ink-400">
+                    （若无 /chat/completions 将自动回退 /responses）
+                  </span>
+                )}
+                {endpointPreview.suffixDetected && (
+                  <span className="text-emerald-600 dark:text-emerald-400">
+                    已自动识别路径后缀，不会重复拼接
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* API Format Selector */}
+          <div className="md:col-span-2">
+            <label className="mb-1.5 block text-xs font-medium text-ink-700 dark:text-ink-300">
+              接口协议（API 格式）
+            </label>
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              {(
+                [
+                  {
+                    value: "auto" as ApiFormat,
+                    title: API_FORMAT_LABELS.auto,
+                    desc: "自动识别路径；若无 /chat/completions 自动回退 /responses",
+                  },
+                  {
+                    value: "chat_completions" as ApiFormat,
+                    title: "Chat Completions",
+                    desc: "固定使用 /v1/chat/completions 传统对话接口",
+                  },
+                  {
+                    value: "responses" as ApiFormat,
+                    title: "Responses API",
+                    desc: "固定使用 /v1/responses 新版接口（适用于仅开放 responses 的服务）",
+                  },
+                ] as const
+              ).map((opt) => {
+                const active = apiFormat === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setApiFormat(opt.value)}
+                    className={`rounded-xl border px-3.5 py-2.5 text-left transition ${
+                      active
+                        ? "border-garnet-500/60 bg-garnet-50/70 dark:border-garnet-400/60 dark:bg-garnet-500/10"
+                        : "border-porcelain-200 bg-porcelain-50/50 hover:border-porcelain-300 dark:border-white/10 dark:bg-obsidian-950/60 dark:hover:border-white/20"
+                    }`}
+                  >
+                    <div
+                      className={`text-xs font-semibold ${
+                        active
+                          ? "text-garnet-700 dark:text-garnet-300"
+                          : "text-ink-800 dark:text-ink-100"
+                      }`}
+                    >
+                      {opt.title}
+                    </div>
+                    <div className="mt-0.5 text-[11px] leading-snug text-ink-500">{opt.desc}</div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* API Key */}

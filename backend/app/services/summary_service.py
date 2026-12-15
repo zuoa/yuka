@@ -13,9 +13,8 @@ from app.models.topic import Topic, TopicVideo
 from app.models.video import Video
 from app.providers.bilibili.provider import format_timestamp, parse_duration_to_seconds
 from app.services.llm_config_service import (
-    build_chat_completion_kwargs,
     build_llm_client,
-    extract_reasoning_and_content,
+    create_llm_completion,
     get_llm_config,
     strip_think_tags,
 )
@@ -263,7 +262,8 @@ async def summarize_video(
             # Map stage: summarize each chunk while preserving timestamps
             mapped_parts: list[str] = []
             for idx, chunk in enumerate(chunks[:6], start=1):
-                map_kwargs = build_chat_completion_kwargs(
+                map_res = await create_llm_completion(
+                    client,
                     config,
                     messages=[
                         {
@@ -275,10 +275,8 @@ async def summarize_video(
                     ],
                     max_tokens=config.map_max_tokens,
                 )
-                map_resp = await client.chat.completions.create(**map_kwargs)
-                part_text, _ = extract_reasoning_and_content(map_resp.choices[0].message)
-                if part_text:
-                    mapped_parts.append(f"=== 分段 {idx} ===\n{part_text}")
+                if map_res.content:
+                    mapped_parts.append(f"=== 分段 {idx} ===\n{map_res.content}")
             effective_subtitle = "\n\n".join(mapped_parts)
 
         prompt = DEFAULT_SUMMARY_PROMPT.format(
@@ -287,15 +285,14 @@ async def summarize_video(
             title=video.title,
             subtitle=effective_subtitle[:MAX_DIRECT_SUBTITLE_CHARS],
         )
-        reduce_kwargs = build_chat_completion_kwargs(
+        reduce_res = await create_llm_completion(
+            client,
             config,
             messages=[{"role": "user", "content": prompt}],
             max_tokens=config.max_tokens,
         )
-        resp = await client.chat.completions.create(**reduce_kwargs)
-        raw_output, _ = extract_reasoning_and_content(resp.choices[0].message)
         teaser, summary, highlights, tags = parse_summary_payload(
-            raw_output, default_page=page_no, max_highlights=highlight_count
+            reduce_res.content, default_page=page_no, max_highlights=highlight_count
         )
     except Exception as exc:
         logger.exception("Failed to summarize video %s", video_id)

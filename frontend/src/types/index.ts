@@ -219,12 +219,15 @@ export interface GlobalSearchResp {
   videos: VideoItem[];
 }
 
+export type ApiFormat = "auto" | "chat_completions" | "responses";
 export type ThinkingMode = "auto" | "enabled" | "disabled";
 export type ThinkingProtocol = "auto" | "openai_reasoning" | "dashscope" | "volcengine";
 export type ReasoningEffort = "" | "minimal" | "low" | "medium" | "high";
 
 export interface LlmConfig {
   base_url: string;
+  api_format: ApiFormat;
+  resolved_api_format: string;
   model: string;
   has_api_key: boolean;
   api_key_masked: string;
@@ -246,6 +249,7 @@ export interface LlmConfig {
 
 export interface LlmConfigUpdatePayload {
   base_url: string;
+  api_format: ApiFormat;
   api_key?: string | null;
   clear_api_key?: boolean;
   model: string;
@@ -262,6 +266,7 @@ export interface LlmConfigUpdatePayload {
 
 export interface LlmTestPayload {
   base_url?: string;
+  api_format?: ApiFormat;
   api_key?: string | null;
   clear_api_key?: boolean;
   model?: string;
@@ -279,6 +284,7 @@ export interface LlmTestResult {
   ok: boolean;
   latency_ms: number;
   model: string;
+  api_format_used: string;
   reply_preview: string;
   reasoning_preview: string;
   effective_params: Record<string, unknown>;

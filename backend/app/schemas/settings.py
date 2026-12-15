@@ -3,6 +3,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+ApiFormat = Literal["auto", "chat_completions", "responses"]
 ThinkingMode = Literal["auto", "enabled", "disabled"]
 ThinkingProtocol = Literal["auto", "openai_reasoning", "dashscope", "volcengine"]
 ReasoningEffort = Literal["", "minimal", "low", "medium", "high"]
@@ -19,6 +20,7 @@ def _validate_http_url(value: str) -> str:
 
 class LlmConfigUpdate(BaseModel):
     base_url: str = Field(..., min_length=1, max_length=500)
+    api_format: ApiFormat = "auto"
     api_key: str | None = Field(default=None, max_length=1000)
     clear_api_key: bool = False
     model: str = Field(..., min_length=1, max_length=200)
@@ -48,6 +50,8 @@ class LlmConfigUpdate(BaseModel):
 
 class LlmConfigOut(BaseModel):
     base_url: str
+    api_format: ApiFormat
+    resolved_api_format: str
     model: str
     has_api_key: bool
     api_key_masked: str
@@ -69,6 +73,7 @@ class LlmConfigOut(BaseModel):
 
 class LlmTestRequest(BaseModel):
     base_url: str | None = Field(default=None, max_length=500)
+    api_format: ApiFormat | None = None
     api_key: str | None = Field(default=None, max_length=1000)
     clear_api_key: bool = False
     model: str | None = Field(default=None, max_length=200)
@@ -93,6 +98,7 @@ class LlmTestResult(BaseModel):
     ok: bool
     latency_ms: int
     model: str
+    api_format_used: str = ""
     reply_preview: str = ""
     reasoning_preview: str = ""
     effective_params: dict[str, Any] = Field(default_factory=dict)

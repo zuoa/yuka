@@ -8,9 +8,13 @@ from app.schemas.settings import LlmConfigUpdate, LlmTestRequest
 from app.services.llm_config_service import (
     ResolvedLlmConfig,
     build_chat_completion_kwargs,
+    build_responses_kwargs,
     compute_thinking_extra_body,
+    create_llm_completion,
     extract_reasoning_and_content,
+    extract_responses_output,
     mask_api_key,
+    normalize_llm_endpoint,
     test_llm_connection as probe_llm_connection,
     update_llm_config,
 )
@@ -35,10 +39,59 @@ class _FakeCompletions:
         )
 
 
+class _FakeResponses:
+    def __init__(self, reply_content: str, reasoning_summary: str = ""):
+        self.reply_content = reply_content
+        self.reasoning_summary = reasoning_summary
+        self.calls: list[dict] = []
+
+    async def create(self, **kwargs):
+        self.calls.append(kwargs)
+        output = []
+        if self.reasoning_summary:
+            output.append(
+                SimpleNamespace(
+                    type="reasoning",
+                    summary=[SimpleNamespace(type="summary_text", text=self.reasoning_summary)],
+                )
+            )
+        output.append(
+            SimpleNamespace(
+                type="message",
+                content=[SimpleNamespace(type="output_text", text=self.reply_content)],
+            )
+        )
+        return SimpleNamespace(
+            model=kwargs.get("model"),
+            output_text=self.reply_content,
+            output=output,
+        )
+
+
+class _FakeHttpError(Exception):
+    def __init__(self, message: str, status_code: int):
+        super().__init__(message)
+        self.status_code = status_code
+
+
 class _FakeLlmClient:
-    def __init__(self, reply_content: str, reasoning_content: str = ""):
+    def __init__(
+        self,
+        reply_content: str,
+        reasoning_content: str = "",
+        *,
+        chat_error: Exception | None = None,
+    ):
         self.completions = _FakeCompletions(reply_content, reasoning_content)
+        self.chat_error = chat_error
+        if chat_error is not None:
+            async def _failing_create(**kwargs):
+                self.completions.calls.append(kwargs)
+                raise chat_error
+
+            self.completions.create = _failing_create  # type: ignore[method-assign]
         self.chat = SimpleNamespace(completions=self.completions)
+        self.responses = _FakeResponses(reply_content, reasoning_content)
 
 
 def test_mask_api_key():
@@ -266,3 +319,140 @@ async def test_summarize_video_and_test_connection_use_db_llm_config(app_client)
         assert call["max_tokens"] == 2048
         assert call["extra_body"] == {"thinking": {"type": "enabled"}}
         assert call["messages"][0]["role"] == "system"
+
+
+def test_normalize_endpoint_and_responses_kwargs():
+    assert normalize_llm_endpoint("https://proxy.example.com/v1/responses", "auto") == (
+        "https://proxy.example.com/v1",
+        "responses",
+        False,
+    )
+    assert normalize_llm_endpoint("https://proxy.example.com/v1/chat/completions", "auto") == (
+        "https://proxy.example.com/v1",
+        "chat_completions",
+        False,
+    )
+    assert normalize_llm_endpoint("https://proxy.example.com/v1", "responses") == (
+        "https://proxy.example.com/v1",
+        "responses",
+        False,
+    )
+    assert normalize_llm_endpoint("https://proxy.example.com/v1", "auto") == (
+        "https://proxy.example.com/v1",
+        "chat_completions",
+        True,
+    )
+
+    cfg = ResolvedLlmConfig(
+        base_url="https://api.openai.com/v1",
+        api_key="sk-test",
+        model="gpt-5-mini",
+        api_format="responses",
+        thinking_mode="enabled",
+        thinking_protocol="auto",
+        reasoning_effort="high",
+        system_prompt="你是视频编辑",
+    )
+    kwargs = build_responses_kwargs(
+        cfg, messages=[{"role": "user", "content": "总结视频"}], max_tokens=2048
+    )
+    assert kwargs["model"] == "gpt-5-mini"
+    assert kwargs["instructions"] == "你是视频编辑"
+    assert kwargs["input"] == [{"role": "user", "content": "总结视频"}]
+    assert kwargs["max_output_tokens"] == 2048
+    assert kwargs["extra_body"] == {"reasoning": {"effort": "high"}}
+
+
+def test_extract_responses_output_extracts_text_and_reasoning():
+    fake_resp = {
+        "output": [
+            {
+                "type": "reasoning",
+                "summary": [{"type": "summary_text", "text": "先分析时间轴"}],
+            },
+            {
+                "type": "message",
+                "content": [
+                    {
+                        "type": "output_text",
+                        "text": "<think>内部思路</think>{\"teaser\":\"看点\"}",
+                    }
+                ],
+            },
+        ]
+    }
+    text, reasoning = extract_responses_output(fake_resp)
+    assert text == '{"teaser":"看点"}'
+    assert "先分析时间轴" in reasoning
+    assert "内部思路" in reasoning
+
+
+@pytest.mark.asyncio
+async def test_responses_api_direct_and_auto_fallback(app_client):
+    # 1. Auto fallback when /chat/completions returns 404
+    cfg_auto = ResolvedLlmConfig(
+        base_url="https://responses-only.example.com/v1",
+        api_key="sk-test",
+        model="gpt-5",
+        api_format="auto",
+        thinking_mode="enabled",
+        reasoning_effort="medium",
+    )
+    fake_fallback = _FakeLlmClient(
+        reply_content="OK",
+        reasoning_content="自动回退思考过程",
+        chat_error=_FakeHttpError("404 Not Found: use /v1/responses", 404),
+    )
+    res = await create_llm_completion(
+        fake_fallback,  # type: ignore[arg-type]
+        cfg_auto,
+        messages=[{"role": "user", "content": "ping"}],
+        max_tokens=128,
+    )
+    assert res.api_format_used == "responses"
+    assert res.content == "OK"
+    assert "自动回退" in res.reasoning
+    assert len(fake_fallback.completions.calls) == 1
+    assert len(fake_fallback.responses.calls) == 1
+    assert fake_fallback.responses.calls[0]["extra_body"] == {"reasoning": {"effort": "medium"}}
+
+    # 2. Auth error (401) should NOT fall back
+    fake_auth_err = _FakeLlmClient(
+        reply_content="OK",
+        chat_error=_FakeHttpError("401 Unauthorized", 401),
+    )
+    with pytest.raises(_FakeHttpError):
+        await create_llm_completion(
+            fake_auth_err,  # type: ignore[arg-type]
+            cfg_auto,
+            messages=[{"role": "user", "content": "ping"}],
+        )
+    assert len(fake_auth_err.responses.calls) == 0
+
+    # 3. Direct responses mode persisted via DB and tested via probe_llm_connection
+    factory = get_session_factory()
+    async with factory() as session:
+        await update_llm_config(
+            session,
+            LlmConfigUpdate(
+                base_url="https://gateway.example.com/v1/responses",
+                api_format="responses",
+                api_key="sk-resp-only",
+                model="o3-pro",
+                thinking_mode="enabled",
+                reasoning_effort="low",
+                max_tokens=2048,
+            ),
+        )
+        fake_direct = _FakeLlmClient(reply_content="OK", reasoning_content="直接命中 responses")
+        test_res = await probe_llm_connection(
+            session,
+            LlmTestRequest(),
+            llm_client=fake_direct,  # type: ignore[arg-type]
+        )
+        assert test_res.ok is True
+        assert test_res.api_format_used == "responses"
+        assert len(fake_direct.completions.calls) == 0
+        assert len(fake_direct.responses.calls) == 1
+        assert fake_direct.responses.calls[0]["max_output_tokens"] == 256
+        assert fake_direct.responses.calls[0]["extra_body"] == {"reasoning": {"effort": "low"}}

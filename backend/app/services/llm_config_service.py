@@ -13,6 +13,7 @@ from app.config import get_settings
 from app.core.crypto import decrypt_json, encrypt_json
 from app.models.setting import SystemSetting
 from app.schemas.settings import (
+    ApiFormat,
     LlmConfigOut,
     LlmConfigUpdate,
     LlmModelsRequest,
@@ -32,6 +33,7 @@ _THINK_TAG_RE = re.compile(r"<think>(.*?)</think>", flags=re.DOTALL | re.IGNOREC
 _UNCLOSED_THINK_RE = re.compile(r"<think>.*$", flags=re.DOTALL | re.IGNORECASE)
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "host.docker.internal", "ollama"}
 
+VALID_API_FORMATS: set[str] = {"auto", "chat_completions", "responses"}
 VALID_THINKING_MODES: set[str] = {"auto", "enabled", "disabled"}
 VALID_THINKING_PROTOCOLS: set[str] = {"auto", "openai_reasoning", "dashscope", "volcengine"}
 VALID_REASONING_EFFORTS: set[str] = {"", "minimal", "low", "medium", "high"}
@@ -42,6 +44,7 @@ class ResolvedLlmConfig:
     base_url: str
     api_key: str
     model: str
+    api_format: ApiFormat = "auto"
     thinking_mode: ThinkingMode = "auto"
     thinking_protocol: ThinkingProtocol = "auto"
     reasoning_effort: ReasoningEffort = ""
@@ -54,6 +57,15 @@ class ResolvedLlmConfig:
     api_key_source: Literal["db", "env", "none"] = "none"
     source: Literal["db", "env"] = "env"
     updated_at: datetime | None = None
+
+
+@dataclass
+class LlmCallResult:
+    content: str
+    reasoning: str
+    model: str
+    api_format_used: Literal["chat_completions", "responses"]
+    effective_params: dict[str, Any] = field(default_factory=dict)
 
 
 def mask_api_key(api_key: str) -> str:
@@ -73,7 +85,43 @@ def _is_local_endpoint(base_url: str) -> bool:
         return False
 
 
-def detect_thinking_protocol(base_url: str, model: str) -> str:
+def normalize_llm_endpoint(
+    base_url: str, api_format: ApiFormat = "auto"
+) -> tuple[str, Literal["chat_completions", "responses"], bool]:
+    """Normalize a user-provided base_url and determine primary API format + fallback flag.
+
+    Handles full endpoint URLs such as `.../v1/responses` or `.../v1/chat/completions`
+    without double-appending path segments.
+    """
+    raw = (base_url or "").strip()
+    trimmed = raw.rstrip("/")
+    lower = trimmed.lower()
+
+    if lower.endswith("/responses"):
+        root = trimmed[: -len("/responses")]
+        primary: Literal["chat_completions", "responses"] = (
+            "responses" if api_format == "auto" else api_format
+        )
+        return root, primary, False
+
+    if lower.endswith("/chat/completions"):
+        root = trimmed[: -len("/chat/completions")]
+        primary = "chat_completions" if api_format == "auto" else api_format
+        return root, primary, False
+
+    if api_format == "responses":
+        return raw, "responses", False
+    if api_format == "chat_completions":
+        return raw, "chat_completions", False
+    return raw, "chat_completions", True
+
+
+def detect_thinking_protocol(
+    base_url: str,
+    model: str,
+    *,
+    api_format: Literal["chat_completions", "responses"] = "chat_completions",
+) -> str:
     url_l = (base_url or "").lower()
     model_l = (model or "").lower()
 
@@ -93,32 +141,45 @@ def detect_thinking_protocol(base_url: str, model: str) -> str:
     ) or re.match(r"^(o[134]|gpt-5|gemini-2\.5|gemini-3)", model_l):
         return "openai_reasoning"
 
+    if api_format == "responses":
+        return "openai_reasoning"
+
     return "dashscope"
 
 
-def resolve_thinking_protocol(config: ResolvedLlmConfig) -> str:
+def resolve_thinking_protocol(
+    config: ResolvedLlmConfig,
+    *,
+    api_format: Literal["chat_completions", "responses"] | None = None,
+) -> str:
     if config.thinking_protocol != "auto":
         return config.thinking_protocol
-    return detect_thinking_protocol(config.base_url, config.model)
+    effective_format = api_format or normalize_llm_endpoint(config.base_url, config.api_format)[1]
+    return detect_thinking_protocol(config.base_url, config.model, api_format=effective_format)
 
 
-def compute_thinking_extra_body(config: ResolvedLlmConfig) -> dict[str, Any]:
+def compute_thinking_extra_body(
+    config: ResolvedLlmConfig,
+    *,
+    api_format: Literal["chat_completions", "responses"] | None = None,
+) -> dict[str, Any]:
     """Build provider-compatible request body fields for thinking/reasoning control."""
     if config.thinking_mode == "auto":
         return {}
 
+    effective_format = api_format or normalize_llm_endpoint(config.base_url, config.api_format)[1]
     enabled = config.thinking_mode == "enabled"
-    protocol = resolve_thinking_protocol(config)
+    protocol = resolve_thinking_protocol(config, api_format=effective_format)
 
     if protocol == "dashscope":
         return {"enable_thinking": enabled}
     if protocol == "volcengine":
         return {"thinking": {"type": "enabled" if enabled else "disabled"}}
     if protocol == "openai_reasoning":
-        if enabled:
-            effort = config.reasoning_effort or "medium"
-            return {"reasoning_effort": effort}
-        return {"reasoning_effort": "none"}
+        effort = (config.reasoning_effort or "medium") if enabled else "none"
+        if effective_format == "responses":
+            return {"reasoning": {"effort": effort}}
+        return {"reasoning_effort": effort}
     return {}
 
 
@@ -141,7 +202,46 @@ def build_chat_completion_kwargs(
         kwargs["temperature"] = config.temperature
 
     merged_extra: dict[str, Any] = {}
-    merged_extra.update(compute_thinking_extra_body(config))
+    merged_extra.update(compute_thinking_extra_body(config, api_format="chat_completions"))
+    if isinstance(config.extra_body, dict) and config.extra_body:
+        merged_extra.update(config.extra_body)
+    if merged_extra:
+        kwargs["extra_body"] = merged_extra
+    return kwargs
+
+
+def build_responses_kwargs(
+    config: ResolvedLlmConfig,
+    *,
+    messages: list[dict[str, str]],
+    max_tokens: int | None = None,
+) -> dict[str, Any]:
+    instructions_parts: list[str] = []
+    if config.system_prompt.strip():
+        instructions_parts.append(config.system_prompt.strip())
+
+    input_items: list[dict[str, str]] = []
+    for msg in messages:
+        role = str(msg.get("role") or "user")
+        content = str(msg.get("content") or "")
+        if role == "system":
+            if content.strip():
+                instructions_parts.append(content.strip())
+        else:
+            input_items.append({"role": role, "content": content})
+
+    kwargs: dict[str, Any] = {
+        "model": config.model,
+        "input": input_items,
+        "max_output_tokens": max_tokens if max_tokens is not None else config.max_tokens,
+    }
+    if instructions_parts:
+        kwargs["instructions"] = "\n\n".join(instructions_parts)
+    if config.temperature is not None:
+        kwargs["temperature"] = config.temperature
+
+    merged_extra: dict[str, Any] = {}
+    merged_extra.update(compute_thinking_extra_body(config, api_format="responses"))
     if isinstance(config.extra_body, dict) and config.extra_body:
         merged_extra.update(config.extra_body)
     if merged_extra:
@@ -184,16 +284,157 @@ def extract_reasoning_and_content(message: Any) -> tuple[str, str]:
     return clean_content, "\n\n".join(reasoning_parts).strip()
 
 
+def _get_field(obj: Any, name: str, default: Any = None) -> Any:
+    if isinstance(obj, dict):
+        return obj.get(name, default)
+    return getattr(obj, name, default)
+
+
+def extract_responses_output(resp: Any) -> tuple[str, str]:
+    """Extract clean reply text and reasoning summary from an OpenAI Responses API result."""
+    text_parts: list[str] = []
+    reasoning_parts: list[str] = []
+
+    output_items = _get_field(resp, "output") or []
+    if isinstance(output_items, list):
+        for item in output_items:
+            item_type = str(_get_field(item, "type") or "")
+            if item_type == "reasoning":
+                for summary_item in _get_field(item, "summary") or []:
+                    s_text = _get_field(summary_item, "text")
+                    if isinstance(s_text, str) and s_text.strip():
+                        reasoning_parts.append(s_text.strip())
+                for content_item in _get_field(item, "content") or []:
+                    c_text = _get_field(content_item, "text")
+                    if isinstance(c_text, str) and c_text.strip() and c_text.strip() not in reasoning_parts:
+                        reasoning_parts.append(c_text.strip())
+                extra_r = _get_field(item, "reasoning_content")
+                if isinstance(extra_r, str) and extra_r.strip() and extra_r.strip() not in reasoning_parts:
+                    reasoning_parts.append(extra_r.strip())
+            elif item_type == "message":
+                for part in _get_field(item, "content") or []:
+                    p_type = str(_get_field(part, "type") or "")
+                    p_text = _get_field(part, "text")
+                    if p_type in ("output_text", "text", "") and isinstance(p_text, str) and p_text:
+                        text_parts.append(p_text)
+
+    raw_text = "\n".join(text_parts).strip()
+    if not raw_text:
+        sdk_output_text = _get_field(resp, "output_text")
+        if isinstance(sdk_output_text, str):
+            raw_text = sdk_output_text
+
+    for chunk in _THINK_TAG_RE.findall(raw_text):
+        cleaned_chunk = chunk.strip()
+        if cleaned_chunk and cleaned_chunk not in reasoning_parts:
+            reasoning_parts.append(cleaned_chunk)
+
+    return strip_think_tags(raw_text), "\n\n".join(reasoning_parts).strip()
+
+
+def _should_fallback_to_responses(exc: Exception) -> bool:
+    status_code = getattr(exc, "status_code", None)
+    if status_code in (404, 405, 501):
+        return True
+    msg = str(exc).lower()
+    if any(
+        hint in msg
+        for hint in (
+            "/responses",
+            "v1/responses",
+            "responses api",
+            "use the responses",
+            "not a chat model",
+            "does not support chat",
+            "chat/completions is not supported",
+        )
+    ):
+        return True
+    if "chat/completions" in msg and any(
+        w in msg for w in ("404", "not found", "unsupported", "not supported", "invalid url")
+    ):
+        return True
+    return False
+
+
+async def _call_chat_completions(
+    client: AsyncOpenAI,
+    config: ResolvedLlmConfig,
+    *,
+    messages: list[dict[str, str]],
+    max_tokens: int | None = None,
+) -> LlmCallResult:
+    kwargs = build_chat_completion_kwargs(config, messages=messages, max_tokens=max_tokens)
+    resp = await client.chat.completions.create(**kwargs)
+    message = resp.choices[0].message if getattr(resp, "choices", None) else None
+    content, reasoning = extract_reasoning_and_content(message) if message else ("", "")
+    returned_model = getattr(resp, "model", None) or config.model
+    return LlmCallResult(
+        content=content,
+        reasoning=reasoning,
+        model=returned_model,
+        api_format_used="chat_completions",
+        effective_params=dict(kwargs.get("extra_body") or {}),
+    )
+
+
+async def _call_responses(
+    client: AsyncOpenAI,
+    config: ResolvedLlmConfig,
+    *,
+    messages: list[dict[str, str]],
+    max_tokens: int | None = None,
+) -> LlmCallResult:
+    kwargs = build_responses_kwargs(config, messages=messages, max_tokens=max_tokens)
+    resp = await client.responses.create(**kwargs)
+    content, reasoning = extract_responses_output(resp)
+    returned_model = _get_field(resp, "model") or config.model
+    return LlmCallResult(
+        content=content,
+        reasoning=reasoning,
+        model=returned_model,
+        api_format_used="responses",
+        effective_params=dict(kwargs.get("extra_body") or {}),
+    )
+
+
+async def create_llm_completion(
+    client: AsyncOpenAI,
+    config: ResolvedLlmConfig,
+    *,
+    messages: list[dict[str, str]],
+    max_tokens: int | None = None,
+) -> LlmCallResult:
+    """Invoke LLM using either Chat Completions or Responses API, with optional auto fallback."""
+    _, primary_format, allow_fallback = normalize_llm_endpoint(config.base_url, config.api_format)
+
+    if primary_format == "responses":
+        return await _call_responses(client, config, messages=messages, max_tokens=max_tokens)
+
+    try:
+        return await _call_chat_completions(client, config, messages=messages, max_tokens=max_tokens)
+    except Exception as exc:
+        if allow_fallback and _should_fallback_to_responses(exc) and hasattr(client, "responses"):
+            logger.info(
+                "Chat Completions unavailable for %s (%s); falling back to Responses API",
+                config.base_url,
+                exc,
+            )
+            return await _call_responses(client, config, messages=messages, max_tokens=max_tokens)
+        raise
+
+
 def build_llm_client(config: ResolvedLlmConfig) -> AsyncOpenAI:
+    normalized_url, _, _ = normalize_llm_endpoint(config.base_url, config.api_format)
     api_key = (config.api_key or "").strip()
     if not api_key:
-        if _is_local_endpoint(config.base_url):
+        if _is_local_endpoint(normalized_url):
             api_key = "local-no-key"
         else:
             raise RuntimeError("未配置大模型 API Key，请先在后台「大模型配置」中填写或设置 YUKA_LLM_API_KEY")
     return AsyncOpenAI(
         api_key=api_key,
-        base_url=config.base_url,
+        base_url=normalized_url,
         timeout=config.timeout,
     )
 
@@ -201,6 +442,9 @@ def build_llm_client(config: ResolvedLlmConfig) -> AsyncOpenAI:
 def _default_env_config() -> ResolvedLlmConfig:
     settings = get_settings()
     env_key = (settings.llm_api_key or "").strip()
+    env_api_format = (settings.llm_api_format or "auto").strip().lower()
+    if env_api_format not in VALID_API_FORMATS:
+        env_api_format = "auto"
     env_thinking = (settings.llm_thinking_mode or "auto").strip().lower()
     if env_thinking not in VALID_THINKING_MODES:
         env_thinking = "auto"
@@ -208,6 +452,7 @@ def _default_env_config() -> ResolvedLlmConfig:
         base_url=settings.llm_base_url,
         api_key=env_key,
         model=settings.llm_model,
+        api_format=env_api_format,  # type: ignore[arg-type]
         thinking_mode=env_thinking,  # type: ignore[arg-type]
         thinking_protocol="auto",
         reasoning_effort="",
@@ -242,6 +487,10 @@ async def get_llm_config(session: AsyncSession) -> ResolvedLlmConfig:
         api_key = ""
         api_key_source = "none"
 
+    api_format = str(data.get("api_format") or base.api_format)
+    if api_format not in VALID_API_FORMATS:
+        api_format = "auto"
+
     thinking_mode = str(data.get("thinking_mode") or base.thinking_mode)
     if thinking_mode not in VALID_THINKING_MODES:
         thinking_mode = "auto"
@@ -269,6 +518,7 @@ async def get_llm_config(session: AsyncSession) -> ResolvedLlmConfig:
         base_url=str(data.get("base_url") or base.base_url).strip(),
         api_key=api_key,
         model=str(data.get("model") or base.model).strip(),
+        api_format=api_format,  # type: ignore[arg-type]
         thinking_mode=thinking_mode,  # type: ignore[arg-type]
         thinking_protocol=thinking_protocol,  # type: ignore[arg-type]
         reasoning_effort=reasoning_effort,  # type: ignore[arg-type]
@@ -285,8 +535,11 @@ async def get_llm_config(session: AsyncSession) -> ResolvedLlmConfig:
 
 
 def llm_config_to_out(config: ResolvedLlmConfig) -> LlmConfigOut:
+    _, resolved_api_format, _ = normalize_llm_endpoint(config.base_url, config.api_format)
     return LlmConfigOut(
         base_url=config.base_url,
+        api_format=config.api_format,
+        resolved_api_format=resolved_api_format,
         model=config.model,
         has_api_key=bool(config.api_key),
         api_key_masked=mask_api_key(config.api_key),
@@ -294,7 +547,7 @@ def llm_config_to_out(config: ResolvedLlmConfig) -> LlmConfigOut:
         source=config.source,
         thinking_mode=config.thinking_mode,
         thinking_protocol=config.thinking_protocol,
-        resolved_thinking_protocol=resolve_thinking_protocol(config),
+        resolved_thinking_protocol=resolve_thinking_protocol(config, api_format=resolved_api_format),
         reasoning_effort=config.reasoning_effort,
         timeout=config.timeout,
         temperature=config.temperature,
@@ -302,7 +555,7 @@ def llm_config_to_out(config: ResolvedLlmConfig) -> LlmConfigOut:
         map_max_tokens=config.map_max_tokens,
         system_prompt=config.system_prompt,
         extra_body=config.extra_body,
-        effective_thinking_params=compute_thinking_extra_body(config),
+        effective_thinking_params=compute_thinking_extra_body(config, api_format=resolved_api_format),
         updated_at=config.updated_at,
     )
 
@@ -320,6 +573,7 @@ async def update_llm_config(session: AsyncSession, body: LlmConfigUpdate) -> Res
 
     value_json = {
         "base_url": body.base_url.strip(),
+        "api_format": body.api_format,
         "model": body.model.strip(),
         "thinking_mode": body.thinking_mode,
         "thinking_protocol": body.thinking_protocol,
@@ -371,6 +625,7 @@ def _merge_test_overrides(base: ResolvedLlmConfig, req: LlmTestRequest) -> Resol
 
     return ResolvedLlmConfig(
         base_url=(req.base_url or base.base_url).strip(),
+        api_format=req.api_format if req.api_format is not None else base.api_format,
         api_key=api_key,
         model=(req.model or base.model).strip(),
         thinking_mode=req.thinking_mode if req.thinking_mode is not None else base.thinking_mode,
@@ -400,31 +655,30 @@ async def test_llm_connection(
 ) -> LlmTestResult:
     base = await get_llm_config(session)
     config = _merge_test_overrides(base, req)
-    effective_params = dict(compute_thinking_extra_body(config))
+    _, primary_format, _ = normalize_llm_endpoint(config.base_url, config.api_format)
+    fallback_params = dict(compute_thinking_extra_body(config, api_format=primary_format))
     if config.extra_body:
-        effective_params.update(config.extra_body)
+        fallback_params.update(config.extra_body)
 
     started = time.perf_counter()
     try:
         client = llm_client or build_llm_client(config)
         test_max_tokens = 256 if config.thinking_mode == "enabled" else 64
-        kwargs = build_chat_completion_kwargs(
+        result = await create_llm_completion(
+            client,
             config,
             messages=[{"role": "user", "content": "请仅回复 OK"}],
             max_tokens=min(config.max_tokens, test_max_tokens),
         )
-        resp = await client.chat.completions.create(**kwargs)
         latency_ms = int((time.perf_counter() - started) * 1000)
-        message = resp.choices[0].message if resp.choices else None
-        content, reasoning = extract_reasoning_and_content(message) if message else ("", "")
-        returned_model = getattr(resp, "model", None) or config.model
         return LlmTestResult(
             ok=True,
             latency_ms=latency_ms,
-            model=returned_model,
-            reply_preview=content[:240],
-            reasoning_preview=reasoning[:500],
-            effective_params=effective_params,
+            model=result.model,
+            api_format_used=result.api_format_used,
+            reply_preview=result.content[:240],
+            reasoning_preview=result.reasoning[:500],
+            effective_params=result.effective_params,
             error="",
         )
     except Exception as exc:
@@ -434,7 +688,8 @@ async def test_llm_connection(
             ok=False,
             latency_ms=latency_ms,
             model=config.model,
-            effective_params=effective_params,
+            api_format_used=primary_format,
+            effective_params=fallback_params,
             error=str(exc),
         )
 
@@ -448,6 +703,7 @@ async def fetch_llm_models(
     base = await get_llm_config(session)
     config = ResolvedLlmConfig(
         base_url=(req.base_url or base.base_url).strip(),
+        api_format=base.api_format,
         api_key=(req.api_key.strip() if req.api_key and req.api_key.strip() else base.api_key),
         model=base.model,
         timeout=req.timeout or min(base.timeout, 30),
