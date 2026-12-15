@@ -24,7 +24,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title="Yuka API",
-        description="多平台主题视频聚合、登录态保活与字幕 AI 分析平台",
+        description="多平台话题视频聚合、登录态保活与字幕 AI 分析平台",
         version="0.1.0",
         lifespan=lifespan,
     )

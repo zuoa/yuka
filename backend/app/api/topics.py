@@ -203,7 +203,7 @@ async def create_topic(
 ) -> TopicSummaryOut:
     existing = await session.scalar(select(Topic).where(Topic.slug == body.slug))
     if existing is not None:
-        raise HTTPException(status_code=409, detail=f"主题标识 slug '{body.slug}' 已存在")
+        raise HTTPException(status_code=409, detail=f"话题标识 slug '{body.slug}' 已存在")
 
     topic = Topic(
         slug=body.slug,
@@ -245,7 +245,7 @@ async def get_topic(
 ) -> TopicSummaryOut:
     topic = await session.scalar(select(Topic).where(Topic.slug == slug))
     if topic is None:
-        raise HTTPException(status_code=404, detail="主题不存在")
+        raise HTTPException(status_code=404, detail="话题不存在")
     return await _build_topic_summary(session, topic)
 
 
@@ -258,7 +258,7 @@ async def update_topic(
 ) -> TopicSummaryOut:
     topic = await session.get(Topic, topic_id)
     if topic is None:
-        raise HTTPException(status_code=404, detail="主题不存在")
+        raise HTTPException(status_code=404, detail="话题不存在")
 
     data = body.model_dump(exclude_unset=True)
     rules_changed = "rule_config" in data and data["rule_config"] is not None
@@ -284,7 +284,7 @@ async def delete_topic(
 ) -> dict:
     topic = await session.get(Topic, topic_id)
     if topic is None:
-        raise HTTPException(status_code=404, detail="主题不存在")
+        raise HTTPException(status_code=404, detail="话题不存在")
     await session.delete(topic)
     await session.commit()
     return {"deleted": True, "topic_id": topic_id}
@@ -306,7 +306,7 @@ async def trigger_topic_sync(
 ) -> dict:
     topic = await session.get(Topic, topic_id)
     if topic is None:
-        raise HTTPException(status_code=404, detail="主题不存在")
+        raise HTTPException(status_code=404, detail="话题不存在")
 
     if sync_now:
         stats = await sync_topic(session, topic_id)
@@ -335,7 +335,7 @@ async def list_topic_videos(
 ) -> PaginatedVideosOut:
     topic = await session.scalar(select(Topic).where(Topic.slug == slug))
     if topic is None:
-        raise HTTPException(status_code=404, detail="主题不存在")
+        raise HTTPException(status_code=404, detail="话题不存在")
 
     base_stmt = (
         select(Video, TopicVideo)
@@ -412,7 +412,7 @@ async def override_topic_video(
 ) -> dict:
     link = await session.get(TopicVideo, (topic_id, video_id))
     if link is None:
-        raise HTTPException(status_code=404, detail="该视频不在此主题中")
+        raise HTTPException(status_code=404, detail="该视频不在此话题中")
 
     if body.is_pinned is not None:
         link.is_pinned = body.is_pinned

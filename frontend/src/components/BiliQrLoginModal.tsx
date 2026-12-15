@@ -80,31 +80,38 @@ export function BiliQrLoginModal({ open, onClose }: BiliQrLoginModalProps) {
     };
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.isComposing) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4 backdrop-blur-xs"
-      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 backdrop-blur-xs dark:bg-black/75"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl border border-white/10 bg-zinc-900 p-6 shadow-2xl"
-      >
+      <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-zinc-900">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-base font-semibold text-zinc-100">
-            <Smartphone className="h-4 w-4 text-pink-400" /> B 站扫码登录（自动续期闭环）
+          <div className="flex items-center gap-2 text-base font-semibold text-zinc-900 dark:text-zinc-100">
+            <Smartphone className="h-4 w-4 text-pink-500 dark:text-pink-400" /> B 站扫码登录（自动续期闭环）
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
+            className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-white/[0.06] dark:hover:text-zinc-200"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="mt-5 flex flex-col items-center">
-          <div className="relative flex h-56 w-56 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white p-3">
+          <div className="relative flex h-56 w-56 items-center justify-center overflow-hidden rounded-2xl border border-zinc-200 bg-white p-3 dark:border-white/10">
             {status === "loading" ? (
               <Loader2 className="h-8 w-8 animate-spin text-zinc-700" />
             ) : status === "success" ? (
@@ -122,12 +129,12 @@ export function BiliQrLoginModal({ open, onClose }: BiliQrLoginModalProps) {
           <p
             className={`mt-4 text-center text-xs leading-relaxed ${
               status === "success"
-                ? "text-emerald-400"
+                ? "text-emerald-600 dark:text-emerald-400"
                 : status === "expired" || status === "error"
-                  ? "text-rose-400"
+                  ? "text-rose-600 dark:text-rose-400"
                   : status === "scanned"
-                    ? "text-amber-300"
-                    : "text-zinc-400"
+                    ? "text-amber-600 dark:text-amber-300"
+                    : "text-zinc-600 dark:text-zinc-400"
             }`}
           >
             {message}
@@ -137,7 +144,7 @@ export function BiliQrLoginModal({ open, onClose }: BiliQrLoginModalProps) {
             {status !== "success" && (
               <button
                 onClick={startQr}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] py-2.5 text-xs font-medium text-zinc-200 transition hover:bg-white/[0.08]"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 py-2.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
               >
                 <RefreshCw className="h-3.5 w-3.5" /> 刷新二维码
               </button>

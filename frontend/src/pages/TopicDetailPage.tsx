@@ -79,7 +79,7 @@ export function TopicDetailPage({
 
   if (topicLoading) {
     return (
-      <div className="flex py-24 items-center justify-center text-zinc-400">
+      <div className="flex items-center justify-center py-24 text-zinc-500 dark:text-zinc-400">
         <Loader2 className="h-6 w-6 animate-spin" />
       </div>
     );
@@ -88,9 +88,12 @@ export function TopicDetailPage({
   if (!topic) {
     return (
       <div className="py-20 text-center">
-        <p className="text-zinc-400">未找到该主题</p>
-        <Link to="/" className="mt-4 inline-block text-sm text-indigo-400 hover:underline">
-          返回主题大厅
+        <p className="text-zinc-500 dark:text-zinc-400">未找到该话题</p>
+        <Link
+          to="/"
+          className="mt-4 inline-block text-sm text-indigo-600 hover:underline dark:text-indigo-400"
+        >
+          返回话题总览
         </Link>
       </div>
     );
@@ -102,9 +105,9 @@ export function TopicDetailPage({
   return (
     <div className="space-y-6">
       {/* Topic Header Card */}
-      <section className="relative overflow-hidden rounded-3xl border border-white/[0.08] bg-zinc-900/70 p-6">
+      <section className="relative overflow-hidden rounded-3xl border border-zinc-200/90 bg-white p-6 shadow-xs dark:border-white/[0.08] dark:bg-zinc-900/70 dark:shadow-none">
         <div
-          className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full opacity-15 blur-3xl"
+          className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full opacity-10 blur-3xl dark:opacity-15"
           style={{ backgroundColor: topic.accent_color || "#6366f1" }}
         />
 
@@ -112,26 +115,26 @@ export function TopicDetailPage({
           <div className="flex items-start gap-4">
             <Link
               to="/"
-              className="mt-1 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-zinc-400 transition hover:text-white"
-              title="返回主题大厅"
+              className="mt-1 rounded-xl border border-zinc-200 bg-zinc-50 p-2 text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-400 dark:hover:text-white"
+              title="返回话题总览"
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="text-2xl">{topic.icon}</span>
-                <h1 className="text-2xl font-bold text-white">{topic.name}</h1>
-                <span className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 text-xs text-zinc-300 tabular-nums">
+                <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">{topic.name}</h1>
+                <span className="rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 tabular-nums dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300">
                   {topic.video_count} 条视频
                 </span>
                 {topic.summary_ready_count > 0 && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-xs text-indigo-300">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-xs text-indigo-600 dark:text-indigo-300">
                     <Sparkles className="h-3 w-3" /> {topic.summary_ready_count} 条 AI 摘要
                   </span>
                 )}
               </div>
               {topic.description && (
-                <p className="mt-1.5 text-sm text-zinc-400">{topic.description}</p>
+                <p className="mt-1.5 text-sm text-zinc-600 dark:text-zinc-400">{topic.description}</p>
               )}
 
               {/* Active rule tags */}
@@ -139,7 +142,7 @@ export function TopicDetailPage({
                 {includeGroups.map((g, idx) => (
                   <span
                     key={idx}
-                    className="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-emerald-300"
+                    className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-emerald-700 dark:border-emerald-500/20 dark:text-emerald-300"
                   >
                     含: {g.join(" + ")}
                   </span>
@@ -147,7 +150,7 @@ export function TopicDetailPage({
                 {excludeKeywords.slice(0, 5).map((kw) => (
                   <span
                     key={kw}
-                    className="rounded-md border border-rose-500/20 bg-rose-500/10 px-2 py-0.5 text-rose-300"
+                    className="rounded-md border border-rose-500/25 bg-rose-500/10 px-2 py-0.5 text-rose-700 dark:border-rose-500/20 dark:text-rose-300"
                   >
                     排: {kw}
                   </span>
@@ -165,7 +168,7 @@ export function TopicDetailPage({
             <div className="flex shrink-0 items-center gap-2">
               <button
                 onClick={() => onEditTopic(topic)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/20 hover:bg-white/[0.08]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-white/20 dark:hover:bg-white/[0.08]"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" /> 编辑规则
               </button>
@@ -182,25 +185,25 @@ export function TopicDetailPage({
         </div>
 
         {syncMsg && (
-          <div className="mt-3 rounded-xl border border-indigo-500/25 bg-indigo-500/10 px-3.5 py-2 text-xs text-indigo-200">
+          <div className="mt-3 rounded-xl border border-indigo-500/25 bg-indigo-500/10 px-3.5 py-2 text-xs text-indigo-700 dark:text-indigo-200">
             {syncMsg}
           </div>
         )}
       </section>
 
       {/* Filter Toolbar */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-zinc-900/50 p-3">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200/90 bg-white p-3 shadow-xs dark:border-white/[0.07] dark:bg-zinc-900/50 dark:shadow-none">
         <div className="flex flex-1 flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px] flex-1 max-w-xs">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-500" />
+          <div className="relative min-w-[200px] max-w-xs flex-1">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400 dark:text-zinc-500" />
             <input
               value={keyword}
               onChange={(e) => {
                 setKeyword(e.target.value);
                 setPage(1);
               }}
-              placeholder="筛选本主题标题 / 摘要 / 字幕..."
-              className="w-full rounded-xl border border-white/10 bg-zinc-950 py-1.5 pl-9 pr-3 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-indigo-500"
+              placeholder="筛选本话题标题 / 摘要 / 字幕..."
+              className="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-1.5 pl-9 pr-3 text-xs text-zinc-900 placeholder-zinc-400 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder-zinc-500"
             />
           </div>
 
@@ -211,7 +214,7 @@ export function TopicDetailPage({
               setPlatform(e.target.value);
               setPage(1);
             }}
-            className="rounded-xl border border-white/10 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-200 outline-none focus:border-indigo-500"
+            className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-800 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-200"
           >
             <option value="">全部平台</option>
             {topic.platforms.map((pid) => (
@@ -228,7 +231,7 @@ export function TopicDetailPage({
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="rounded-xl border border-white/10 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-200 outline-none focus:border-indigo-500"
+            className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-800 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-200"
           >
             <option value="">全部状态</option>
             <option value="has_summary">已有 AI 摘要</option>
@@ -242,7 +245,7 @@ export function TopicDetailPage({
               setDays(e.target.value ? Number(e.target.value) : null);
               setPage(1);
             }}
-            className="rounded-xl border border-white/10 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-200 outline-none focus:border-indigo-500"
+            className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-800 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-200"
           >
             <option value="">全部时间</option>
             <option value="7">近 7 天</option>
@@ -256,7 +259,7 @@ export function TopicDetailPage({
               setSort(e.target.value as "latest" | "views" | "clicks");
               setPage(1);
             }}
-            className="rounded-xl border border-white/10 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-200 outline-none focus:border-indigo-500"
+            className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-800 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-200"
           >
             <option value="latest">最新发布</option>
             <option value="views">播放最多</option>
@@ -265,11 +268,13 @@ export function TopicDetailPage({
         </div>
 
         {/* View switcher */}
-        <div className="flex items-center rounded-xl border border-white/10 bg-zinc-950 p-0.5">
+        <div className="flex items-center rounded-xl border border-zinc-200 bg-zinc-100 p-0.5 dark:border-white/10 dark:bg-zinc-950">
           <button
             onClick={() => setViewMode("grid")}
             className={`rounded-lg p-1.5 transition ${
-              viewMode === "grid" ? "bg-white/10 text-white" : "text-zinc-500 hover:text-zinc-300"
+              viewMode === "grid"
+                ? "bg-white text-zinc-900 shadow-xs dark:bg-white/10 dark:text-white dark:shadow-none"
+                : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"
             }`}
             title="卡片网格"
           >
@@ -278,7 +283,9 @@ export function TopicDetailPage({
           <button
             onClick={() => setViewMode("list")}
             className={`rounded-lg p-1.5 transition ${
-              viewMode === "list" ? "bg-white/10 text-white" : "text-zinc-500 hover:text-zinc-300"
+              viewMode === "list"
+                ? "bg-white text-zinc-900 shadow-xs dark:bg-white/10 dark:text-white dark:shadow-none"
+                : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"
             }`}
             title="紧凑列表"
           >
@@ -289,12 +296,12 @@ export function TopicDetailPage({
 
       {/* Video Grid / List */}
       {videosLoading ? (
-        <div className="flex py-20 items-center justify-center text-zinc-400">
+        <div className="flex items-center justify-center py-20 text-zinc-500 dark:text-zinc-400">
           <Loader2 className="h-6 w-6 animate-spin" />
         </div>
       ) : !videosResp || videosResp.items.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-white/10 bg-zinc-900/20 py-20 text-center">
-          <p className="text-sm text-zinc-400">当前筛选条件下暂无视频</p>
+        <div className="rounded-3xl border border-dashed border-zinc-300 bg-white/60 py-20 text-center dark:border-white/10 dark:bg-zinc-900/20">
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">当前筛选条件下暂无视频</p>
           {isAdmin && (
             <button
               onClick={() => syncMut.mutate()}
@@ -328,7 +335,7 @@ export function TopicDetailPage({
               <button
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-xl border border-white/10 bg-zinc-900 px-4 py-2 text-xs text-zinc-300 transition hover:bg-zinc-800 disabled:opacity-40"
+                className="rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs text-zinc-700 transition hover:bg-zinc-100 disabled:opacity-40 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
               >
                 上一页
               </button>
@@ -338,7 +345,7 @@ export function TopicDetailPage({
               <button
                 disabled={page >= videosResp.total_pages}
                 onClick={() => setPage((p) => p + 1)}
-                className="rounded-xl border border-white/10 bg-zinc-900 px-4 py-2 text-xs text-zinc-300 transition hover:bg-zinc-800 disabled:opacity-40"
+                className="rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs text-zinc-700 transition hover:bg-zinc-100 disabled:opacity-40 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
               >
                 下一页
               </button>

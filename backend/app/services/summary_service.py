@@ -259,7 +259,7 @@ async def summarize_video(
     page_no = int((video.platform_meta or {}).get("page_no") or 1)
     highlight_count = compute_highlight_count(video.duration_sec)
     topic_override = await _find_topic_prompt_override(session, video.id)
-    extra_instruction = f"\n主题专属要求：{topic_override}\n" if topic_override else ""
+    extra_instruction = f"\n话题专属要求：{topic_override}\n" if topic_override else ""
 
     try:
         chunks = chunk_subtitle_text(video.subtitle_plain, MAX_DIRECT_SUBTITLE_CHARS)

@@ -211,23 +211,26 @@ export function TopicRuleEditorModal({
     );
   };
 
+  const inputClass =
+    "w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm text-zinc-900 placeholder-zinc-400 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder-zinc-500";
+  const textareaClass =
+    "w-full rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-900 placeholder-zinc-400 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder-zinc-500";
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
-      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs dark:bg-black/75"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 shadow-2xl"
-      >
+      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-white/10 dark:bg-zinc-900">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/[0.08] px-6 py-4">
-          <h3 className="text-base font-semibold text-zinc-100">
-            {isEdit ? `编辑主题：${topic?.name}` : "新建聚合主题"}
+        <div className="flex items-center justify-between border-b border-zinc-200 px-6 py-4 dark:border-white/[0.08]">
+          <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+            {isEdit ? `编辑话题：${topic?.name}` : "新建聚合话题"}
           </h3>
           <button
             onClick={onClose}
-            className="rounded-lg p-1 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
+            className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-white/[0.06] dark:hover:text-zinc-200"
           >
             <X className="h-5 w-5" />
           </button>
@@ -236,23 +239,23 @@ export function TopicRuleEditorModal({
         {/* Body */}
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
           {error && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-300">
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-700 dark:text-rose-300">
               {error}
             </div>
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs text-zinc-400">主题名称 *</label>
+              <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400">话题名称 *</label>
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="如：电饭宝直播切片 / AI 工具实战"
-                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-zinc-400">
+              <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400">
                 URL 标识 slug *（小写字母/数字/连字符）
               </label>
               <input
@@ -260,34 +263,34 @@ export function TopicRuleEditorModal({
                 disabled={isEdit}
                 onChange={(e) => setSlug(e.target.value)}
                 placeholder="如：dfb-slices"
-                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3.5 py-2 font-mono text-sm text-zinc-100 outline-none focus:border-indigo-500 disabled:opacity-50"
+                className={`${inputClass} font-mono disabled:opacity-50`}
               />
             </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs text-zinc-400">简介</label>
+              <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400">简介</label>
               <input
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="一句话介绍该主题聚合的内容方向"
-                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+                placeholder="一句话介绍该话题聚合的内容方向"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-zinc-400">图标 Emoji</label>
+              <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400">图标 Emoji</label>
               <input
                 value={icon}
                 onChange={(e) => setIcon(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+                className={inputClass}
               />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/[0.06] bg-zinc-950/60 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-zinc-200/80 bg-zinc-50 p-3.5 dark:border-white/[0.06] dark:bg-zinc-950/60">
             <div>
-              <div className="mb-1.5 text-xs text-zinc-400">主题强调色</div>
+              <div className="mb-1.5 text-xs text-zinc-600 dark:text-zinc-400">话题强调色</div>
               <div className="flex items-center gap-2">
                 {ACCENT_PRESETS.map((c) => (
                   <button
@@ -295,7 +298,9 @@ export function TopicRuleEditorModal({
                     type="button"
                     onClick={() => setAccentColor(c)}
                     className={`h-6 w-6 rounded-full transition ${
-                      accentColor === c ? "ring-2 ring-white ring-offset-2 ring-offset-zinc-950" : ""
+                      accentColor === c
+                        ? "ring-2 ring-zinc-900 ring-offset-2 ring-offset-zinc-50 dark:ring-white dark:ring-offset-zinc-950"
+                        : ""
                     }`}
                     style={{ backgroundColor: c }}
                   />
@@ -303,7 +308,7 @@ export function TopicRuleEditorModal({
               </div>
             </div>
             <div>
-              <div className="mb-1.5 text-xs text-zinc-400">启用视频源平台</div>
+              <div className="mb-1.5 text-xs text-zinc-600 dark:text-zinc-400">启用视频源平台</div>
               <div className="flex flex-wrap gap-2">
                 {platforms.map((p) => {
                   const active = selectedPlatforms.includes(p.platform_id);
@@ -315,8 +320,8 @@ export function TopicRuleEditorModal({
                       onClick={() => togglePlatform(p.platform_id)}
                       className={`rounded-lg border px-3 py-1 text-xs font-medium transition ${
                         active
-                          ? "border-indigo-500 bg-indigo-500/20 text-indigo-200"
-                          : "border-white/10 bg-zinc-900 text-zinc-400"
+                          ? "border-indigo-500 bg-indigo-500/15 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200"
+                          : "border-zinc-200 bg-white text-zinc-600 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-400"
                       } disabled:cursor-not-allowed disabled:opacity-40`}
                     >
                       {p.display_name} {!p.implemented && "(即将支持)"}
@@ -330,7 +335,7 @@ export function TopicRuleEditorModal({
           {/* Recall + Filter rules */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-300">
+              <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                 搜索召回关键词（每行一个，用于向平台发起搜索）
               </label>
               <textarea
@@ -338,12 +343,12 @@ export function TopicRuleEditorModal({
                 value={queriesText}
                 onChange={(e) => setQueriesText(e.target.value)}
                 placeholder={"电饭宝\n电饭宝OoO"}
-                className="w-full rounded-xl border border-white/10 bg-zinc-950 p-3 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+                className={textareaClass}
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-300">
+              <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                 包含规则组（每行代表 OR，同一行用 + 分隔表示 AND）
               </label>
               <textarea
@@ -351,12 +356,12 @@ export function TopicRuleEditorModal({
                 value={includeGroupsText}
                 onChange={(e) => setIncludeGroupsText(e.target.value)}
                 placeholder={"电饭宝\nClaude + 教程"}
-                className="w-full rounded-xl border border-white/10 bg-zinc-950 p-3 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+                className={textareaClass}
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-300">
+              <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                 排除关键词（每行一个，命中标题/简介/标签/作者即隐藏）
               </label>
               <textarea
@@ -364,12 +369,12 @@ export function TopicRuleEditorModal({
                 value={excludeKeywordsText}
                 onChange={(e) => setExcludeKeywordsText(e.target.value)}
                 placeholder={"广告\n卖课\n搬运"}
-                className="w-full rounded-xl border border-white/10 bg-zinc-950 p-3 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+                className={textareaClass}
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-300">
+              <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                 屏蔽作者 / UP 主（每行一个完整昵称）
               </label>
               <textarea
@@ -377,82 +382,86 @@ export function TopicRuleEditorModal({
                 value={blockedAuthorsText}
                 onChange={(e) => setBlockedAuthorsText(e.target.value)}
                 placeholder="营销搬运号"
-                className="w-full rounded-xl border border-white/10 bg-zinc-950 p-3 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+                className={textareaClass}
               />
             </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-4">
             <div>
-              <label className="mb-1 block text-xs text-zinc-400">每次搜最大页数</label>
+              <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400">每次搜最大页数</label>
               <input
                 type="number"
                 min={1}
                 max={20}
                 value={maxPages}
                 onChange={(e) => setMaxPages(Number(e.target.value))}
-                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-zinc-400">同步周期(分钟)</label>
+              <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400">同步周期(分钟)</label>
               <input
                 type="number"
                 min={5}
                 max={1440}
                 value={syncIntervalMin}
                 onChange={(e) => setSyncIntervalMin(Number(e.target.value))}
-                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-zinc-400">最小时长(秒)</label>
+              <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400">最小时长(秒)</label>
               <input
                 type="number"
                 min={0}
                 value={minDurationSec}
                 onChange={(e) => setMinDurationSec(e.target.value)}
                 placeholder="不限"
-                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-zinc-400">最低播放量</label>
+              <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400">最低播放量</label>
               <input
                 type="number"
                 min={0}
                 value={minViews}
                 onChange={(e) => setMinViews(e.target.value)}
                 placeholder="不限"
-                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+                className={inputClass}
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs text-zinc-400">
-              主题专属 AI 总结侧重点（可选，如“侧重提炼梗与搞笑瞬间”或“侧重提炼技术结论与工具清单”）
+            <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400">
+              话题专属 AI 总结侧重点（可选，如“侧重提炼梗与搞笑瞬间”或“侧重提炼技术结论与工具清单”）
             </label>
             <input
               value={aiPromptOverride}
               onChange={(e) => setAiPromptOverride(e.target.value)}
               placeholder="留空则使用系统默认通用视频编辑 Prompt"
-              className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+              className={inputClass}
             />
           </div>
 
           {/* Dry Run Preview Panel */}
           {dryRunResult && (
-            <div className="rounded-xl border border-indigo-500/25 bg-indigo-500/[0.06] p-4 text-xs">
-              <div className="flex flex-wrap items-center gap-4 font-medium text-indigo-200">
+            <div className="rounded-xl border border-indigo-500/25 bg-indigo-50/70 p-4 text-xs dark:bg-indigo-500/[0.06]">
+              <div className="flex flex-wrap items-center gap-4 font-medium text-indigo-700 dark:text-indigo-200">
                 <span>本地视频扫描：{dryRunResult.total_scanned} 条</span>
-                <span className="text-emerald-300">命中展示：{dryRunResult.matched_count} 条</span>
-                <span className="text-zinc-400">不匹配/排除：{dryRunResult.excluded_count} 条</span>
+                <span className="text-emerald-700 dark:text-emerald-300">
+                  命中展示：{dryRunResult.matched_count} 条
+                </span>
+                <span className="text-zinc-600 dark:text-zinc-400">
+                  不匹配/排除：{dryRunResult.excluded_count} 条
+                </span>
               </div>
               {dryRunResult.newly_matched.length > 0 && (
                 <div className="mt-2.5">
-                  <div className="text-[11px] text-emerald-300">将新增归入示例：</div>
-                  <ul className="mt-1 space-y-0.5 text-zinc-300">
+                  <div className="text-[11px] text-emerald-700 dark:text-emerald-300">将新增归入示例：</div>
+                  <ul className="mt-1 space-y-0.5 text-zinc-700 dark:text-zinc-300">
                     {dryRunResult.newly_matched.slice(0, 5).map((item) => (
                       <li key={item.video_id} className="truncate">
                         + {item.title} ({item.author_name})
@@ -463,8 +472,8 @@ export function TopicRuleEditorModal({
               )}
               {dryRunResult.newly_excluded.length > 0 && (
                 <div className="mt-2.5">
-                  <div className="text-[11px] text-rose-300">将被移出/排除示例：</div>
-                  <ul className="mt-1 space-y-0.5 text-zinc-400">
+                  <div className="text-[11px] text-rose-600 dark:text-rose-300">将被移出/排除示例：</div>
+                  <ul className="mt-1 space-y-0.5 text-zinc-600 dark:text-zinc-400">
                     {dryRunResult.newly_excluded.slice(0, 5).map((item) => (
                       <li key={item.video_id} className="truncate">
                         - {item.title}（{item.reason}）
@@ -478,12 +487,12 @@ export function TopicRuleEditorModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-white/[0.08] px-6 py-4">
+        <div className="flex items-center justify-between border-t border-zinc-200 px-6 py-4 dark:border-white/[0.08]">
           <button
             type="button"
             disabled={dryRunMut.isPending}
             onClick={() => dryRunMut.mutate()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-2 text-xs font-medium text-indigo-200 transition hover:bg-indigo-500/20 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-2 text-xs font-medium text-indigo-700 transition hover:bg-indigo-500/20 disabled:opacity-50 dark:text-indigo-200"
           >
             {dryRunMut.isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -497,7 +506,7 @@ export function TopicRuleEditorModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-white/10 px-4 py-2 text-xs font-medium text-zinc-300 hover:bg-white/[0.05]"
+              className="rounded-xl border border-zinc-200 px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/[0.05]"
             >
               取消
             </button>
@@ -512,7 +521,7 @@ export function TopicRuleEditorModal({
               ) : (
                 <Save className="h-3.5 w-3.5" />
               )}
-              保存主题规则
+              保存话题规则
             </button>
           </div>
         </div>
