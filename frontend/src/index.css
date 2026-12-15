@@ -1,16 +1,83 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  /* Signature Velvet Garnet / Crimson */
+  --color-garnet-50: #fdf2f4;
+  --color-garnet-100: #fbe4e8;
+  --color-garnet-200: #f7cad3;
+  --color-garnet-300: #f0a0b1;
+  --color-garnet-400: #e66884;
+  --color-garnet-500: #d13f60;
+  --color-garnet-600: #b42344;
+  --color-garnet-700: #961937;
+  --color-garnet-800: #7e1731;
+  --color-garnet-900: #6b172d;
+
+  /* Burnished Champagne Gold */
+  --color-champagne-50: #fcf9f0;
+  --color-champagne-100: #f7eed6;
+  --color-champagne-200: #eedaa7;
+  --color-champagne-300: #e4c171;
+  --color-champagne-400: #daa744;
+  --color-champagne-500: #c48c28;
+  --color-champagne-600: #a46e1d;
+  --color-champagne-700: #825319;
+  --color-champagne-800: #6b431a;
+  --color-champagne-900: #593819;
+
+  /* Day Canvas: Silk Porcelain */
+  --color-porcelain-50: #f6f4ef;
+  --color-porcelain-100: #eeebe4;
+  --color-porcelain-200: #e2ded5;
+  --color-porcelain-300: #cfc9bd;
+
+  /* Night Canvas: Velvet Obsidian */
+  --color-obsidian-950: #0a090d;
+  --color-obsidian-900: #131118;
+  --color-obsidian-850: #1b1822;
+  --color-obsidian-800: #25212f;
+
+  /* Refined Neutral Ink */
+  --color-ink-50: #f5f3f7;
+  --color-ink-100: #e6e2ec;
+  --color-ink-200: #ccc6d6;
+  --color-ink-300: #aba3b8;
+  --color-ink-400: #8a8298;
+  --color-ink-500: #6d667a;
+  --color-ink-600: #554f61;
+  --color-ink-700: #3d3847;
+  --color-ink-800: #26232e;
+  --color-ink-900: #15131a;
+
+  --font-display: "Instrument Serif", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
 @layer base {
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-    background-color: #fafafa;
-    color: #18181b;
+    font-family: var(--font-sans);
+    background-color: #f6f4ef;
+    color: #15131a;
   }
 
   .dark body {
-    background-color: #09090b;
-    color: #f4f4f5;
+    background-color: #0a090d;
+    color: #f5f3f7;
+  }
+
+  /* Subtle atmospheric gallery backdrop */
+  .yuka-atmosphere {
+    background-image:
+      radial-gradient(ellipse 68% 42% at 15% -6%, rgba(180, 35, 68, 0.07), transparent 65%),
+      radial-gradient(ellipse 56% 36% at 88% -8%, rgba(196, 140, 40, 0.08), transparent 60%);
+  }
+
+  .dark .yuka-atmosphere {
+    background-image:
+      radial-gradient(ellipse 70% 45% at 14% -8%, rgba(209, 63, 96, 0.13), transparent 65%),
+      radial-gradient(ellipse 56% 38% at 86% -10%, rgba(218, 167, 68, 0.09), transparent 60%);
   }
 
   ::-webkit-scrollbar {
@@ -23,19 +90,48 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: rgba(24, 24, 27, 0.16);
+    background: rgba(21, 19, 26, 0.16);
     border-radius: 999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(24, 24, 27, 0.3);
+    background: rgba(180, 35, 68, 0.4);
   }
 
   .dark ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.12);
+    background: rgba(245, 243, 247, 0.14);
   }
 
   .dark ::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.24);
+    background: rgba(230, 104, 132, 0.42);
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes yukaFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: yukaFadeUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up {
+    animation: none;
   }
 }

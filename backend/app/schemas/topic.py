@@ -9,8 +9,8 @@ class TopicCreate(BaseModel):
     slug: str = Field(..., min_length=1, max_length=80, pattern=r"^[a-z0-9][a-z0-9-_]*$")
     name: str = Field(..., min_length=1, max_length=120)
     description: str = ""
-    icon: str = "🎬"
-    accent_color: str = "#6366f1"
+    icon: str = "film"
+    accent_color: str = "#b42344"
     rule_config: TopicRuleConfig = Field(default_factory=TopicRuleConfig)
     ai_prompt_override: str = ""
     sync_interval_min: int = Field(default=30, ge=5, le=1440)

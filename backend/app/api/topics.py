@@ -100,7 +100,9 @@ def serialize_video_out(
     )
 
 
-async def _build_topic_summary(session: AsyncSession, topic: Topic) -> TopicSummaryOut:
+async def _build_topic_summary(
+    session: AsyncSession, topic: Topic, *, include_internal: bool = False
+) -> TopicSummaryOut:
     cutoff_24h = datetime.now(timezone.utc) - timedelta(hours=24)
 
     total_count = (
@@ -177,8 +179,8 @@ async def _build_topic_summary(session: AsyncSession, topic: Topic) -> TopicSumm
         platforms=cfg.platforms,
         preview_thumbs=thumbs,
         latest_teaser=latest_teaser[:100],
-        rule_config=cfg,
-        ai_prompt_override=topic.ai_prompt_override,
+        rule_config=cfg if include_internal else TopicRuleConfig(platforms=cfg.platforms),
+        ai_prompt_override=topic.ai_prompt_override if include_internal else "",
     )
 
 
@@ -192,7 +194,7 @@ async def list_topics(
     if not (include_disabled and is_admin):
         stmt = stmt.where(Topic.enabled == True)  # noqa: E712
     topics = (await session.scalars(stmt)).all()
-    return [await _build_topic_summary(session, t) for t in topics]
+    return [await _build_topic_summary(session, t, include_internal=is_admin) for t in topics]
 
 
 @router.post("", response_model=TopicSummaryOut, status_code=status.HTTP_201_CREATED)
@@ -221,7 +223,7 @@ async def create_topic(
     await session.commit()
     await session.refresh(topic)
     await recompute_topic_links(session, topic)
-    return await _build_topic_summary(session, topic)
+    return await _build_topic_summary(session, topic, include_internal=True)
 
 
 class DryRunRequest(BaseModel):
@@ -241,12 +243,13 @@ async def preview_topic_rule(
 @router.get("/{slug}", response_model=TopicSummaryOut)
 async def get_topic(
     slug: str,
+    is_admin: bool = Depends(is_admin_request),
     session: AsyncSession = Depends(get_db),
 ) -> TopicSummaryOut:
     topic = await session.scalar(select(Topic).where(Topic.slug == slug))
     if topic is None:
         raise HTTPException(status_code=404, detail="话题不存在")
-    return await _build_topic_summary(session, topic)
+    return await _build_topic_summary(session, topic, include_internal=is_admin)
 
 
 @router.patch("/{topic_id}", response_model=TopicSummaryOut)
@@ -273,7 +276,7 @@ async def update_topic(
     if rules_changed:
         await recompute_topic_links(session, topic)
 
-    return await _build_topic_summary(session, topic)
+    return await _build_topic_summary(session, topic, include_internal=True)
 
 
 @router.delete("/{topic_id}")

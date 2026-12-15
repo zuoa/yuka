@@ -84,7 +84,7 @@ async def test_topics_crud_dry_run_and_search(app_client):
             "slug": "dfb-slices",
             "name": "电饭宝切片",
             "description": "精选直播高光",
-            "icon": "🍚",
+            "icon": "flame",
             "accent_color": "#f59e0b",
             "rule_config": rule,
         },

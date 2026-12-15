@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FlaskConical, Loader2, Save, X } from "lucide-react";
 import { api } from "../lib/api";
 import type { DryRunResult, PlatformMeta, TopicRuleConfig, TopicSummary } from "../types";
+import { DEFAULT_TOPIC_ICON, normalizeTopicIcon, TOPIC_ICONS, type TopicIconKey } from "./TopicIcon";
 
 interface TopicRuleEditorModalProps {
   open: boolean;
@@ -12,13 +13,13 @@ interface TopicRuleEditorModalProps {
 }
 
 const ACCENT_PRESETS = [
-  "#6366f1",
-  "#ec4899",
-  "#f59e0b",
-  "#10b981",
-  "#06b6d4",
-  "#8b5cf6",
-  "#ef4444",
+  "#b42344",
+  "#c48c28",
+  "#0f8a6c",
+  "#8b429b",
+  "#1a7f8e",
+  "#c4513d",
+  "#5e548e",
 ];
 
 function linesToList(text: string): string[] {
@@ -56,8 +57,8 @@ export function TopicRuleEditorModal({
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
-  const [icon, setIcon] = useState("🎬");
-  const [accentColor, setAccentColor] = useState("#6366f1");
+  const [icon, setIcon] = useState<TopicIconKey>(DEFAULT_TOPIC_ICON);
+  const [accentColor, setAccentColor] = useState("#b42344");
   const [syncIntervalMin, setSyncIntervalMin] = useState(30);
   const [enabled, setEnabled] = useState(true);
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(["bilibili"]);
@@ -80,8 +81,8 @@ export function TopicRuleEditorModal({
       setName(topic.name);
       setSlug(topic.slug);
       setDescription(topic.description);
-      setIcon(topic.icon || "🎬");
-      setAccentColor(topic.accent_color || "#6366f1");
+      setIcon(normalizeTopicIcon(topic.icon));
+      setAccentColor(topic.accent_color || "#b42344");
       setSyncIntervalMin(topic.sync_interval_min || 30);
       setEnabled(topic.enabled);
       setSelectedPlatforms(topic.rule_config.platforms?.length ? topic.rule_config.platforms : ["bilibili"]);
@@ -106,8 +107,8 @@ export function TopicRuleEditorModal({
       setName("");
       setSlug("");
       setDescription("");
-      setIcon("🎬");
-      setAccentColor("#6366f1");
+      setIcon(DEFAULT_TOPIC_ICON);
+      setAccentColor("#b42344");
       setSyncIntervalMin(30);
       setEnabled(true);
       setSelectedPlatforms(["bilibili"]);
@@ -173,7 +174,7 @@ export function TopicRuleEditorModal({
         return api.updateTopic(topic.id, {
           name: name.trim(),
           description: description.trim(),
-          icon: icon.trim() || "🎬",
+          icon: icon || DEFAULT_TOPIC_ICON,
           accent_color: accentColor,
           sync_interval_min: syncIntervalMin,
           enabled,
@@ -185,7 +186,7 @@ export function TopicRuleEditorModal({
         slug: slug.trim().toLowerCase(),
         name: name.trim(),
         description: description.trim(),
-        icon: icon.trim() || "🎬",
+        icon: icon || DEFAULT_TOPIC_ICON,
         accent_color: accentColor,
         sync_interval_min: syncIntervalMin,
         enabled,
@@ -212,25 +213,25 @@ export function TopicRuleEditorModal({
   };
 
   const inputClass =
-    "w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm text-zinc-900 placeholder-zinc-400 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder-zinc-500";
+    "w-full rounded-xl border border-porcelain-200 bg-porcelain-50 px-3.5 py-2 text-sm text-ink-900 placeholder-ink-400 outline-none focus:border-garnet-500 dark:border-white/10 dark:bg-obsidian-950 dark:text-ink-100 dark:placeholder-ink-500 dark:focus:border-garnet-400";
   const textareaClass =
-    "w-full rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-900 placeholder-zinc-400 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder-zinc-500";
+    "w-full rounded-xl border border-porcelain-200 bg-porcelain-50 p-3 text-sm text-ink-900 placeholder-ink-400 outline-none focus:border-garnet-500 dark:border-white/10 dark:bg-obsidian-950 dark:text-ink-100 dark:placeholder-ink-500 dark:focus:border-garnet-400";
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs dark:bg-black/75"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs dark:bg-black/75"
     >
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-white/10 dark:bg-zinc-900">
+      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-porcelain-200 bg-white shadow-2xl dark:border-white/10 dark:bg-obsidian-900">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-zinc-200 px-6 py-4 dark:border-white/[0.08]">
-          <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+        <div className="flex items-center justify-between border-b border-porcelain-200 px-6 py-4 dark:border-white/[0.08]">
+          <h3 className="font-display text-xl font-semibold text-ink-900 dark:text-ink-50">
             {isEdit ? `编辑话题：${topic?.name}` : "新建聚合话题"}
           </h3>
           <button
             onClick={onClose}
-            className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-white/[0.06] dark:hover:text-zinc-200"
+            className="rounded-full p-1.5 text-ink-400 hover:bg-porcelain-100 hover:text-ink-700 dark:hover:bg-white/[0.06] dark:hover:text-ink-200"
           >
             <X className="h-5 w-5" />
           </button>
@@ -239,14 +240,14 @@ export function TopicRuleEditorModal({
         {/* Body */}
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
           {error && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-700 dark:text-rose-300">
+            <div className="rounded-xl border border-garnet-500/30 bg-garnet-500/10 px-4 py-2.5 text-xs text-garnet-700 dark:text-garnet-300">
               {error}
             </div>
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400">话题名称 *</label>
+              <label className="mb-1 block text-xs text-ink-500">话题名称 *</label>
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -255,7 +256,7 @@ export function TopicRuleEditorModal({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400">
+              <label className="mb-1 block text-xs text-ink-500">
                 URL 标识 slug *（小写字母/数字/连字符）
               </label>
               <input
@@ -268,29 +269,49 @@ export function TopicRuleEditorModal({
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400">简介</label>
-              <input
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="一句话介绍该话题聚合的内容方向"
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400">图标 Emoji</label>
-              <input
-                value={icon}
-                onChange={(e) => setIcon(e.target.value)}
-                className={inputClass}
-              />
+          <div>
+            <label className="mb-1 block text-xs text-ink-500">简介</label>
+            <input
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="一句话介绍该话题聚合的内容方向"
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <div className="mb-1.5 text-xs text-ink-500">话题图标</div>
+            <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
+              {TOPIC_ICONS.map(({ key, label, Icon }) => {
+                const active = icon === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setIcon(key)}
+                    title={label}
+                    aria-label={`选择${label}图标`}
+                    aria-pressed={active}
+                    className={`flex flex-col items-center justify-center gap-1 rounded-xl border py-2 text-[10px] transition ${
+                      active
+                        ? "border-garnet-500 bg-garnet-500/12 font-medium text-garnet-700 dark:border-garnet-400 dark:bg-garnet-500/20 dark:text-garnet-200"
+                        : "border-porcelain-200 bg-porcelain-50 text-ink-500 hover:border-porcelain-300 hover:text-ink-900 dark:border-white/10 dark:bg-obsidian-950 dark:text-ink-400 dark:hover:border-white/20 dark:hover:text-ink-100"
+                    }`}
+                  >
+                    <Icon
+                      className="h-4 w-4"
+                      style={active ? { color: accentColor } : undefined}
+                    />
+                    <span className="truncate">{label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-zinc-200/80 bg-zinc-50 p-3.5 dark:border-white/[0.06] dark:bg-zinc-950/60">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-porcelain-200/80 bg-porcelain-50 p-3.5 dark:border-white/[0.06] dark:bg-obsidian-950/60">
             <div>
-              <div className="mb-1.5 text-xs text-zinc-600 dark:text-zinc-400">话题强调色</div>
+              <div className="mb-1.5 text-xs text-ink-500">话题强调色</div>
               <div className="flex items-center gap-2">
                 {ACCENT_PRESETS.map((c) => (
                   <button
@@ -299,7 +320,7 @@ export function TopicRuleEditorModal({
                     onClick={() => setAccentColor(c)}
                     className={`h-6 w-6 rounded-full transition ${
                       accentColor === c
-                        ? "ring-2 ring-zinc-900 ring-offset-2 ring-offset-zinc-50 dark:ring-white dark:ring-offset-zinc-950"
+                        ? "ring-2 ring-ink-900 ring-offset-2 ring-offset-porcelain-50 dark:ring-ink-50 dark:ring-offset-obsidian-950"
                         : ""
                     }`}
                     style={{ backgroundColor: c }}
@@ -308,7 +329,7 @@ export function TopicRuleEditorModal({
               </div>
             </div>
             <div>
-              <div className="mb-1.5 text-xs text-zinc-600 dark:text-zinc-400">启用视频源平台</div>
+              <div className="mb-1.5 text-xs text-ink-500">启用视频源平台</div>
               <div className="flex flex-wrap gap-2">
                 {platforms.map((p) => {
                   const active = selectedPlatforms.includes(p.platform_id);
@@ -318,10 +339,10 @@ export function TopicRuleEditorModal({
                       type="button"
                       disabled={!p.implemented}
                       onClick={() => togglePlatform(p.platform_id)}
-                      className={`rounded-lg border px-3 py-1 text-xs font-medium transition ${
+                      className={`rounded-full border px-3.5 py-1 text-xs font-medium transition ${
                         active
-                          ? "border-indigo-500 bg-indigo-500/15 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200"
-                          : "border-zinc-200 bg-white text-zinc-600 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-400"
+                          ? "border-garnet-500 bg-garnet-500/12 text-garnet-700 dark:border-garnet-400 dark:bg-garnet-500/20 dark:text-garnet-200"
+                          : "border-porcelain-200 bg-white text-ink-600 dark:border-white/10 dark:bg-obsidian-900 dark:text-ink-400"
                       } disabled:cursor-not-allowed disabled:opacity-40`}
                     >
                       {p.display_name} {!p.implemented && "(即将支持)"}
@@ -335,7 +356,7 @@ export function TopicRuleEditorModal({
           {/* Recall + Filter rules */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              <label className="mb-1 block text-xs font-medium text-ink-700 dark:text-ink-300">
                 搜索召回关键词（每行一个，用于向平台发起搜索）
               </label>
               <textarea
@@ -348,7 +369,7 @@ export function TopicRuleEditorModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              <label className="mb-1 block text-xs font-medium text-ink-700 dark:text-ink-300">
                 包含规则组（每行代表 OR，同一行用 + 分隔表示 AND）
               </label>
               <textarea
@@ -361,7 +382,7 @@ export function TopicRuleEditorModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              <label className="mb-1 block text-xs font-medium text-ink-700 dark:text-ink-300">
                 排除关键词（每行一个，命中标题/简介/标签/作者即隐藏）
               </label>
               <textarea
@@ -374,7 +395,7 @@ export function TopicRuleEditorModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              <label className="mb-1 block text-xs font-medium text-ink-700 dark:text-ink-300">
                 屏蔽作者 / UP 主（每行一个完整昵称）
               </label>
               <textarea
@@ -389,7 +410,7 @@ export function TopicRuleEditorModal({
 
           <div className="grid gap-4 sm:grid-cols-4">
             <div>
-              <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400">每次搜最大页数</label>
+              <label className="mb-1 block text-xs text-ink-500">每次搜最大页数</label>
               <input
                 type="number"
                 min={1}
@@ -400,7 +421,7 @@ export function TopicRuleEditorModal({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400">同步周期(分钟)</label>
+              <label className="mb-1 block text-xs text-ink-500">同步周期(分钟)</label>
               <input
                 type="number"
                 min={5}
@@ -411,7 +432,7 @@ export function TopicRuleEditorModal({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400">最小时长(秒)</label>
+              <label className="mb-1 block text-xs text-ink-500">最小时长(秒)</label>
               <input
                 type="number"
                 min={0}
@@ -422,7 +443,7 @@ export function TopicRuleEditorModal({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400">最低播放量</label>
+              <label className="mb-1 block text-xs text-ink-500">最低播放量</label>
               <input
                 type="number"
                 min={0}
@@ -435,7 +456,7 @@ export function TopicRuleEditorModal({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400">
+            <label className="mb-1 block text-xs text-ink-500">
               话题专属 AI 总结侧重点（可选，如“侧重提炼梗与搞笑瞬间”或“侧重提炼技术结论与工具清单”）
             </label>
             <input
@@ -446,22 +467,21 @@ export function TopicRuleEditorModal({
             />
           </div>
 
-          {/* Dry Run Preview Panel */}
           {dryRunResult && (
-            <div className="rounded-xl border border-indigo-500/25 bg-indigo-50/70 p-4 text-xs dark:bg-indigo-500/[0.06]">
-              <div className="flex flex-wrap items-center gap-4 font-medium text-indigo-700 dark:text-indigo-200">
+            <div className="rounded-2xl border border-champagne-500/30 bg-champagne-50/75 p-4 text-xs dark:border-champagne-400/25 dark:bg-champagne-400/[0.06]">
+              <div className="flex flex-wrap items-center gap-4 font-medium text-champagne-800 dark:text-champagne-200">
                 <span>本地视频扫描：{dryRunResult.total_scanned} 条</span>
                 <span className="text-emerald-700 dark:text-emerald-300">
                   命中展示：{dryRunResult.matched_count} 条
                 </span>
-                <span className="text-zinc-600 dark:text-zinc-400">
+                <span className="text-ink-500">
                   不匹配/排除：{dryRunResult.excluded_count} 条
                 </span>
               </div>
               {dryRunResult.newly_matched.length > 0 && (
                 <div className="mt-2.5">
                   <div className="text-[11px] text-emerald-700 dark:text-emerald-300">将新增归入示例：</div>
-                  <ul className="mt-1 space-y-0.5 text-zinc-700 dark:text-zinc-300">
+                  <ul className="mt-1 space-y-0.5 text-ink-700 dark:text-ink-300">
                     {dryRunResult.newly_matched.slice(0, 5).map((item) => (
                       <li key={item.video_id} className="truncate">
                         + {item.title} ({item.author_name})
@@ -472,8 +492,8 @@ export function TopicRuleEditorModal({
               )}
               {dryRunResult.newly_excluded.length > 0 && (
                 <div className="mt-2.5">
-                  <div className="text-[11px] text-rose-600 dark:text-rose-300">将被移出/排除示例：</div>
-                  <ul className="mt-1 space-y-0.5 text-zinc-600 dark:text-zinc-400">
+                  <div className="text-[11px] text-garnet-600 dark:text-garnet-300">将被移出/排除示例：</div>
+                  <ul className="mt-1 space-y-0.5 text-ink-600 dark:text-ink-400">
                     {dryRunResult.newly_excluded.slice(0, 5).map((item) => (
                       <li key={item.video_id} className="truncate">
                         - {item.title}（{item.reason}）
@@ -487,12 +507,12 @@ export function TopicRuleEditorModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-zinc-200 px-6 py-4 dark:border-white/[0.08]">
+        <div className="flex items-center justify-between border-t border-porcelain-200 px-6 py-4 dark:border-white/[0.08]">
           <button
             type="button"
             disabled={dryRunMut.isPending}
             onClick={() => dryRunMut.mutate()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-2 text-xs font-medium text-indigo-700 transition hover:bg-indigo-500/20 disabled:opacity-50 dark:text-indigo-200"
+            className="inline-flex items-center gap-1.5 rounded-full border border-champagne-500/35 bg-champagne-500/10 px-4 py-2 text-xs font-medium text-champagne-800 transition hover:bg-champagne-500/20 disabled:opacity-50 dark:border-champagne-400/30 dark:text-champagne-200"
           >
             {dryRunMut.isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -506,7 +526,7 @@ export function TopicRuleEditorModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-zinc-200 px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/[0.05]"
+              className="rounded-full border border-porcelain-200 px-4 py-2 text-xs font-medium text-ink-700 hover:bg-porcelain-100 dark:border-white/10 dark:text-ink-300 dark:hover:bg-white/[0.05]"
             >
               取消
             </button>
@@ -514,7 +534,7 @@ export function TopicRuleEditorModal({
               type="button"
               disabled={saveMut.isPending || !name.trim() || (!isEdit && !slug.trim())}
               onClick={() => saveMut.mutate()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-400 disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-full bg-garnet-600 px-5 py-2 text-xs font-semibold text-white shadow-sm shadow-garnet-600/20 transition hover:bg-garnet-700 disabled:opacity-40 dark:bg-garnet-500 dark:hover:bg-garnet-400"
             >
               {saveMut.isPending ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

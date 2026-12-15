@@ -11,6 +11,7 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
+import { TopicIcon } from "../components/TopicIcon";
 import { VideoCard } from "../components/VideoCard";
 import { api } from "../lib/api";
 import { formatRelativeDate, platformLabel } from "../lib/format";
@@ -79,7 +80,7 @@ export function TopicDetailPage({
 
   if (topicLoading) {
     return (
-      <div className="flex items-center justify-center py-24 text-zinc-500 dark:text-zinc-400">
+      <div className="flex items-center justify-center py-28 text-ink-400">
         <Loader2 className="h-6 w-6 animate-spin" />
       </div>
     );
@@ -87,95 +88,96 @@ export function TopicDetailPage({
 
   if (!topic) {
     return (
-      <div className="py-20 text-center">
-        <p className="text-zinc-500 dark:text-zinc-400">未找到该话题</p>
+      <div className="py-24 text-center">
+        <p className="font-display text-xl text-ink-500 dark:text-ink-400">未找到该话题</p>
         <Link
           to="/"
-          className="mt-4 inline-block text-sm text-indigo-600 hover:underline dark:text-indigo-400"
+          className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-garnet-600 hover:underline dark:text-garnet-400"
         >
-          返回话题总览
+          <ArrowLeft className="h-4 w-4" /> 返回话题总览
         </Link>
       </div>
     );
   }
 
-  const includeGroups = topic.rule_config.filters?.include_groups || [];
-  const excludeKeywords = topic.rule_config.filters?.exclude_keywords || [];
+  const selectClass =
+    "rounded-full border border-porcelain-200 bg-porcelain-50/90 px-3.5 py-1.5 text-xs font-medium text-ink-700 outline-none transition focus:border-garnet-500 dark:border-white/10 dark:bg-obsidian-950 dark:text-ink-200 dark:focus:border-garnet-400";
 
   return (
-    <div className="space-y-6">
-      {/* Topic Header Card */}
-      <section className="relative overflow-hidden rounded-3xl border border-zinc-200/90 bg-white p-6 shadow-xs dark:border-white/[0.08] dark:bg-zinc-900/70 dark:shadow-none">
+    <div className="space-y-7">
+      {/* Editorial Topic Masthead */}
+      <section className="animate-fade-up relative overflow-hidden rounded-3xl border border-porcelain-200/90 bg-white p-6 shadow-2xs dark:border-white/[0.08] dark:bg-obsidian-900/90 dark:shadow-none sm:p-8">
         <div
-          className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full opacity-10 blur-3xl dark:opacity-15"
-          style={{ backgroundColor: topic.accent_color || "#6366f1" }}
+          className="pointer-events-none absolute inset-x-0 top-0 h-0.5 opacity-85"
+          style={{ backgroundColor: topic.accent_color || "#b42344" }}
+        />
+        <div
+          className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full opacity-[0.09] blur-3xl dark:opacity-[0.16]"
+          style={{ backgroundColor: topic.accent_color || "#b42344" }}
         />
 
-        <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div className="flex items-start gap-4">
+        <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+          <div className="space-y-4">
             <Link
               to="/"
-              className="mt-1 rounded-xl border border-zinc-200 bg-zinc-50 p-2 text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-400 dark:hover:text-white"
-              title="返回话题总览"
+              className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-ink-500 transition hover:text-garnet-600 dark:text-ink-400 dark:hover:text-garnet-300"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-3.5 w-3.5" /> 返回话题总览
             </Link>
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="text-2xl">{topic.icon}</span>
-                <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">{topic.name}</h1>
-                <span className="rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 tabular-nums dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300">
-                  {topic.video_count} 条视频
-                </span>
-                {topic.summary_ready_count > 0 && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-xs text-indigo-600 dark:text-indigo-300">
-                    <Sparkles className="h-3 w-3" /> {topic.summary_ready_count} 条 AI 摘要
-                  </span>
-                )}
-              </div>
-              {topic.description && (
-                <p className="mt-1.5 text-sm text-zinc-600 dark:text-zinc-400">{topic.description}</p>
-              )}
 
-              {/* Active rule tags */}
-              <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
-                {includeGroups.map((g, idx) => (
-                  <span
-                    key={idx}
-                    className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-emerald-700 dark:border-emerald-500/20 dark:text-emerald-300"
-                  >
-                    含: {g.join(" + ")}
-                  </span>
-                ))}
-                {excludeKeywords.slice(0, 5).map((kw) => (
-                  <span
-                    key={kw}
-                    className="rounded-md border border-rose-500/25 bg-rose-500/10 px-2 py-0.5 text-rose-700 dark:border-rose-500/20 dark:text-rose-300"
-                  >
-                    排: {kw}
-                  </span>
-                ))}
-                {topic.last_synced_at && (
-                  <span className="ml-1 text-zinc-500">
-                    上次同步 {formatRelativeDate(topic.last_synced_at)}
-                  </span>
+            <div className="flex items-start gap-4">
+              <span
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-porcelain-200/80 dark:border-white/10"
+                style={{ backgroundColor: `${topic.accent_color || "#b42344"}1a` }}
+              >
+                <TopicIcon
+                  name={topic.icon}
+                  className="h-6 w-6"
+                  style={{ color: topic.accent_color || "#b42344" }}
+                />
+              </span>
+
+              <div>
+                <h1 className="font-display text-3xl font-semibold tracking-tight text-ink-900 dark:text-ink-50 sm:text-4xl">
+                  {topic.name}
+                </h1>
+                {topic.description && (
+                  <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-600 dark:text-ink-400">
+                    {topic.description}
+                  </p>
                 )}
+
+                <div className="mt-3 flex flex-wrap items-center gap-2.5 text-xs">
+                  <span className="rounded-full border border-porcelain-200 bg-porcelain-100/80 px-2.5 py-0.5 font-mono text-[11px] font-medium text-ink-700 tabular-nums dark:border-white/10 dark:bg-obsidian-850 dark:text-ink-200">
+                    {topic.video_count} 条视频
+                  </span>
+                  {topic.summary_ready_count > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-champagne-500/25 bg-champagne-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-champagne-700 dark:border-champagne-400/25 dark:text-champagne-300">
+                      <Sparkles className="h-3 w-3" /> {topic.summary_ready_count} 条 AI 摘要
+                    </span>
+                  )}
+                  {topic.last_synced_at && (
+                    <span className="text-ink-400 dark:text-ink-500">
+                      上次同步 {formatRelativeDate(topic.last_synced_at)}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
 
           {isAdmin && (
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2.5">
               <button
                 onClick={() => onEditTopic(topic)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-white/20 dark:hover:bg-white/[0.08]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-porcelain-200 bg-porcelain-50 px-4 py-2 text-xs font-medium text-ink-700 transition hover:border-ink-400 hover:text-ink-900 dark:border-white/10 dark:bg-obsidian-850 dark:text-ink-200 dark:hover:border-white/25 dark:hover:text-white"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" /> 编辑规则
               </button>
               <button
                 disabled={syncMut.isPending}
                 onClick={() => syncMut.mutate()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-400 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-full bg-garnet-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-garnet-600/20 transition hover:bg-garnet-700 disabled:opacity-50 dark:bg-garnet-500 dark:hover:bg-garnet-400"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${syncMut.isPending ? "animate-spin" : ""}`} />
                 {syncMut.isPending ? "同步中..." : "立即同步"}
@@ -185,17 +187,17 @@ export function TopicDetailPage({
         </div>
 
         {syncMsg && (
-          <div className="mt-3 rounded-xl border border-indigo-500/25 bg-indigo-500/10 px-3.5 py-2 text-xs text-indigo-700 dark:text-indigo-200">
+          <div className="mt-4 rounded-2xl border border-champagne-500/30 bg-champagne-50/80 px-4 py-2.5 text-xs text-champagne-800 dark:border-champagne-400/25 dark:bg-champagne-400/10 dark:text-champagne-200">
             {syncMsg}
           </div>
         )}
       </section>
 
       {/* Filter Toolbar */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200/90 bg-white p-3 shadow-xs dark:border-white/[0.07] dark:bg-zinc-900/50 dark:shadow-none">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-porcelain-200/90 bg-white/90 px-3.5 py-2.5 shadow-2xs dark:border-white/[0.07] dark:bg-obsidian-900/70 dark:shadow-none">
         <div className="flex flex-1 flex-wrap items-center gap-2">
           <div className="relative min-w-[200px] max-w-xs flex-1">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400 dark:text-zinc-500" />
+            <Search className="pointer-events-none absolute left-3.5 top-2 h-3.5 w-3.5 text-ink-400" />
             <input
               value={keyword}
               onChange={(e) => {
@@ -203,18 +205,17 @@ export function TopicDetailPage({
                 setPage(1);
               }}
               placeholder="筛选本话题标题 / 摘要 / 字幕..."
-              className="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-1.5 pl-9 pr-3 text-xs text-zinc-900 placeholder-zinc-400 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder-zinc-500"
+              className="w-full rounded-full border border-porcelain-200 bg-porcelain-50/90 py-1.5 pl-9 pr-3.5 text-xs text-ink-900 placeholder-ink-400 outline-none transition focus:border-garnet-500 dark:border-white/10 dark:bg-obsidian-950 dark:text-ink-100 dark:placeholder-ink-500 dark:focus:border-garnet-400"
             />
           </div>
 
-          {/* Platform filter */}
           <select
             value={platform}
             onChange={(e) => {
               setPlatform(e.target.value);
               setPage(1);
             }}
-            className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-800 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-200"
+            className={selectClass}
           >
             <option value="">全部平台</option>
             {topic.platforms.map((pid) => (
@@ -224,42 +225,39 @@ export function TopicDetailPage({
             ))}
           </select>
 
-          {/* Status filter */}
           <select
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-800 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-200"
+            className={selectClass}
           >
             <option value="">全部状态</option>
             <option value="has_summary">已有 AI 摘要</option>
             <option value="has_subtitle">已有字幕</option>
           </select>
 
-          {/* Date window */}
           <select
             value={days ?? ""}
             onChange={(e) => {
               setDays(e.target.value ? Number(e.target.value) : null);
               setPage(1);
             }}
-            className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-800 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-200"
+            className={selectClass}
           >
             <option value="">全部时间</option>
             <option value="7">近 7 天</option>
             <option value="30">近 30 天</option>
           </select>
 
-          {/* Sort */}
           <select
             value={sort}
             onChange={(e) => {
               setSort(e.target.value as "latest" | "views" | "clicks");
               setPage(1);
             }}
-            className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-800 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-200"
+            className={selectClass}
           >
             <option value="latest">最新发布</option>
             <option value="views">播放最多</option>
@@ -268,44 +266,44 @@ export function TopicDetailPage({
         </div>
 
         {/* View switcher */}
-        <div className="flex items-center rounded-xl border border-zinc-200 bg-zinc-100 p-0.5 dark:border-white/10 dark:bg-zinc-950">
+        <div className="flex items-center rounded-full border border-porcelain-200 bg-porcelain-100/80 p-0.5 dark:border-white/10 dark:bg-obsidian-950">
           <button
             onClick={() => setViewMode("grid")}
-            className={`rounded-lg p-1.5 transition ${
+            className={`rounded-full p-1.5 transition ${
               viewMode === "grid"
-                ? "bg-white text-zinc-900 shadow-xs dark:bg-white/10 dark:text-white dark:shadow-none"
-                : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"
+                ? "bg-ink-900 text-porcelain-50 shadow-xs dark:bg-ink-50 dark:text-obsidian-950"
+                : "text-ink-500 hover:text-ink-900 dark:hover:text-ink-200"
             }`}
             title="卡片网格"
           >
-            <LayoutGrid className="h-4 w-4" />
+            <LayoutGrid className="h-3.5 w-3.5" />
           </button>
           <button
             onClick={() => setViewMode("list")}
-            className={`rounded-lg p-1.5 transition ${
+            className={`rounded-full p-1.5 transition ${
               viewMode === "list"
-                ? "bg-white text-zinc-900 shadow-xs dark:bg-white/10 dark:text-white dark:shadow-none"
-                : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"
+                ? "bg-ink-900 text-porcelain-50 shadow-xs dark:bg-ink-50 dark:text-obsidian-950"
+                : "text-ink-500 hover:text-ink-900 dark:hover:text-ink-200"
             }`}
             title="紧凑列表"
           >
-            <List className="h-4 w-4" />
+            <List className="h-3.5 w-3.5" />
           </button>
         </div>
       </section>
 
       {/* Video Grid / List */}
       {videosLoading ? (
-        <div className="flex items-center justify-center py-20 text-zinc-500 dark:text-zinc-400">
+        <div className="flex items-center justify-center py-24 text-ink-400">
           <Loader2 className="h-6 w-6 animate-spin" />
         </div>
       ) : !videosResp || videosResp.items.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-zinc-300 bg-white/60 py-20 text-center dark:border-white/10 dark:bg-zinc-900/20">
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">当前筛选条件下暂无视频</p>
+        <div className="rounded-3xl border border-dashed border-porcelain-300 bg-white/60 py-20 text-center dark:border-white/10 dark:bg-obsidian-900/30">
+          <p className="text-sm text-ink-500 dark:text-ink-400">当前筛选条件下暂无视频</p>
           {isAdmin && (
             <button
               onClick={() => syncMut.mutate()}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-400"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-garnet-600 px-5 py-2 text-xs font-semibold text-white transition hover:bg-garnet-700 dark:bg-garnet-500 dark:hover:bg-garnet-400"
             >
               <RefreshCw className="h-3.5 w-3.5" /> 立即搜索同步
             </button>
@@ -316,8 +314,8 @@ export function TopicDetailPage({
           <div
             className={
               viewMode === "grid"
-                ? "grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
-                : "space-y-3"
+                ? "grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+                : "space-y-3.5"
             }
           >
             {videosResp.items.map((video) => (
@@ -335,17 +333,17 @@ export function TopicDetailPage({
               <button
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs text-zinc-700 transition hover:bg-zinc-100 disabled:opacity-40 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                className="rounded-full border border-porcelain-200 bg-white px-4 py-2 text-xs font-medium text-ink-700 transition hover:border-garnet-500/40 hover:text-garnet-700 disabled:opacity-40 dark:border-white/10 dark:bg-obsidian-900 dark:text-ink-200 dark:hover:border-garnet-400/40 dark:hover:text-garnet-300"
               >
                 上一页
               </button>
-              <span className="text-xs text-zinc-500 tabular-nums">
-                第 {page} / {videosResp.total_pages} 页（共 {videosResp.total} 条）
+              <span className="font-mono text-xs text-ink-500 tabular-nums">
+                {page} / {videosResp.total_pages} · 共 {videosResp.total} 条
               </span>
               <button
                 disabled={page >= videosResp.total_pages}
                 onClick={() => setPage((p) => p + 1)}
-                className="rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs text-zinc-700 transition hover:bg-zinc-100 disabled:opacity-40 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                className="rounded-full border border-porcelain-200 bg-white px-4 py-2 text-xs font-medium text-ink-700 transition hover:border-garnet-500/40 hover:text-garnet-700 disabled:opacity-40 dark:border-white/10 dark:bg-obsidian-900 dark:text-ink-200 dark:hover:border-garnet-400/40 dark:hover:text-garnet-300"
               >
                 下一页
               </button>

@@ -106,7 +106,7 @@ export function VideoInspectorDrawer({
 
   if (videoId === null) return null;
 
-  const plat = video ? platformLabel(video.platform) : { name: "", color: "#6366f1" };
+  const plat = video ? platformLabel(video.platform) : { name: "", color: "#b42344" };
   const effectiveEmbedUrl =
     video?.embed_url && embedSeekSec !== null
       ? `${video.embed_url}${video.embed_url.includes("?") ? "&" : "?"}t=${embedSeekSec}`
@@ -133,7 +133,7 @@ export function VideoInspectorDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs dark:bg-black/65">
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-xs dark:bg-black/70">
       <div
         className="flex-1"
         onMouseDown={(e) => {
@@ -146,19 +146,19 @@ export function VideoInspectorDrawer({
           mouseDownOnBackdropRef.current = false;
         }}
       />
-      <aside className="relative flex h-full w-full max-w-2xl flex-col border-l border-zinc-200 bg-white shadow-2xl dark:border-white/[0.08] dark:bg-zinc-950">
+      <aside className="relative flex h-full w-full max-w-2xl flex-col border-l border-porcelain-200 bg-porcelain-50 shadow-2xl dark:border-white/[0.08] dark:bg-obsidian-950">
         {/* Top bar */}
-        <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-3.5 dark:border-white/[0.08]">
-          <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+        <div className="flex items-center justify-between border-b border-porcelain-200/90 bg-white/80 px-5 py-3.5 backdrop-blur-md dark:border-white/[0.08] dark:bg-obsidian-900/70">
+          <div className="flex items-center gap-2 text-xs text-ink-500">
             {video && (
               <>
                 <span
-                  className="rounded px-2 py-0.5 font-semibold text-white"
+                  className="rounded px-2 py-0.5 text-[11px] font-semibold text-white"
                   style={{ backgroundColor: plat.color }}
                 >
                   {plat.name}
                 </span>
-                <span className="font-mono text-zinc-500">{video.platform_video_id}</span>
+                <span className="font-mono text-ink-400">{video.platform_video_id}</span>
               </>
             )}
           </div>
@@ -166,14 +166,14 @@ export function VideoInspectorDrawer({
             {video?.video_url && (
               <button
                 onClick={() => handleOpenExternal(video.video_url)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-indigo-500/50 hover:text-indigo-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:text-white"
+                className="inline-flex items-center gap-1.5 rounded-full border border-porcelain-200 bg-white px-3.5 py-1.5 text-xs font-medium text-ink-700 transition hover:border-garnet-500/40 hover:text-garnet-700 dark:border-white/10 dark:bg-obsidian-850 dark:text-ink-200 dark:hover:border-garnet-400/40 dark:hover:text-garnet-300"
               >
                 <ExternalLink className="h-3.5 w-3.5" /> 去原站观看
               </button>
             )}
             <button
               onClick={onClose}
-              className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-zinc-100"
+              className="rounded-full p-1.5 text-ink-500 transition hover:bg-porcelain-200/80 hover:text-ink-900 dark:text-ink-400 dark:hover:bg-white/[0.08] dark:hover:text-ink-50"
             >
               <X className="h-5 w-5" />
             </button>
@@ -181,19 +181,19 @@ export function VideoInspectorDrawer({
         </div>
 
         {toast && (
-          <div className="border-b border-indigo-500/20 bg-indigo-500/10 px-5 py-2 text-xs text-indigo-700 dark:text-indigo-200">
+          <div className="border-b border-champagne-500/25 bg-champagne-50 px-5 py-2 text-xs text-champagne-800 dark:border-champagne-400/20 dark:bg-champagne-400/10 dark:text-champagne-200">
             {toast}
           </div>
         )}
 
         {isLoading || !video ? (
-          <div className="flex flex-1 items-center justify-center text-zinc-500 dark:text-zinc-400">
+          <div className="flex flex-1 items-center justify-center text-ink-400">
             <Loader2 className="h-6 w-6 animate-spin" />
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto px-5 py-5">
+          <div className="flex-1 overflow-y-auto px-5 py-6 sm:px-6">
             {/* Media / Embed player */}
-            <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-zinc-200 bg-black dark:border-white/[0.08]">
+            <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-porcelain-200/90 bg-black shadow-lg dark:border-white/[0.08]">
               {showEmbed && effectiveEmbedUrl ? (
                 <iframe
                   key={effectiveEmbedUrl}
@@ -213,19 +213,19 @@ export function VideoInspectorDrawer({
                       className="h-full w-full object-cover opacity-85"
                     />
                   )}
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/40">
-                    <div className="flex items-center gap-2.5">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/45">
+                    <div className="flex flex-wrap items-center justify-center gap-2.5">
                       {video.embed_url && (
                         <button
                           onClick={() => setShowEmbed(true)}
-                          className="inline-flex items-center gap-2 rounded-full bg-indigo-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:bg-indigo-400"
+                          className="inline-flex items-center gap-2 rounded-full bg-garnet-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-garnet-600/35 transition hover:bg-garnet-500"
                         >
                           <Play className="h-4 w-4 fill-current" /> 站内嵌入播放
                         </button>
                       )}
                       <button
                         onClick={() => handleOpenExternal(video.video_url)}
-                        className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/60 px-4 py-2.5 text-sm font-medium text-white backdrop-blur-md transition hover:bg-black/80"
+                        className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/60 px-4 py-2.5 text-sm font-medium text-white backdrop-blur-md transition hover:bg-black/80"
                       >
                         <ExternalLink className="h-4 w-4" /> 新标签打开
                       </button>
@@ -236,25 +236,27 @@ export function VideoInspectorDrawer({
             </div>
 
             {/* Title & meta */}
-            <h2 className="mt-4 text-lg font-semibold leading-snug text-zinc-900 dark:text-zinc-50">
+            <h2 className="mt-5 font-display text-2xl font-semibold leading-snug text-ink-900 dark:text-ink-50">
               {video.title}
             </h2>
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
-              <span className="font-medium text-zinc-800 dark:text-zinc-200">{video.author_name}</span>
-              <span>播放 {formatCount(video.view_count)}</span>
-              <span>收藏 {formatCount(video.favorite_count)}</span>
-              <span>时长 {formatDuration(video.duration_sec)}</span>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-500">
+              <span className="font-medium text-ink-800 dark:text-ink-200">{video.author_name}</span>
+              <span className="font-mono">播放 {formatCount(video.view_count)}</span>
+              <span className="font-mono">收藏 {formatCount(video.favorite_count)}</span>
+              <span className="font-mono">时长 {formatDuration(video.duration_sec)}</span>
               {video.published_at && <span>发布于 {formatRelativeDate(video.published_at)}</span>}
             </div>
 
             {/* Admin quick toolbar */}
             {isAdmin && (
-              <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 dark:border-white/[0.07] dark:bg-zinc-900/70">
-                <span className="mr-1 text-[11px] font-medium text-zinc-500">管理操作:</span>
+              <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-porcelain-200/90 bg-white p-2.5 dark:border-white/[0.07] dark:bg-obsidian-900">
+                <span className="mr-1 pl-1 font-mono text-[10px] uppercase tracking-wider text-ink-400">
+                  Admin
+                </span>
                 <button
                   disabled={fetchSubMut.isPending}
                   onClick={() => fetchSubMut.mutate()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs text-zinc-700 transition hover:border-emerald-500/40 hover:text-emerald-700 disabled:opacity-40 dark:border-white/10 dark:bg-zinc-800/80 dark:text-zinc-200 dark:hover:text-emerald-300"
+                  className="inline-flex items-center gap-1 rounded-full border border-porcelain-200 bg-porcelain-50 px-3 py-1 text-xs text-ink-700 transition hover:border-emerald-500/40 hover:text-emerald-700 disabled:opacity-40 dark:border-white/10 dark:bg-obsidian-850 dark:text-ink-200 dark:hover:text-emerald-300"
                 >
                   <Subtitles className="h-3.5 w-3.5" />
                   {fetchSubMut.isPending ? "抓取中..." : "抓取字幕"}
@@ -262,7 +264,7 @@ export function VideoInspectorDrawer({
                 <button
                   disabled={summarizeMut.isPending}
                   onClick={() => summarizeMut.mutate()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs text-zinc-700 transition hover:border-indigo-500/40 hover:text-indigo-600 disabled:opacity-40 dark:border-white/10 dark:bg-zinc-800/80 dark:text-zinc-200 dark:hover:text-indigo-300"
+                  className="inline-flex items-center gap-1 rounded-full border border-porcelain-200 bg-porcelain-50 px-3 py-1 text-xs text-ink-700 transition hover:border-champagne-500/50 hover:text-champagne-700 disabled:opacity-40 dark:border-white/10 dark:bg-obsidian-850 dark:text-ink-200 dark:hover:text-champagne-300"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   {summarizeMut.isPending ? "生成中..." : "重算 AI 摘要"}
@@ -271,7 +273,7 @@ export function VideoInspectorDrawer({
                   <>
                     <button
                       onClick={() => overrideMut.mutate({ is_pinned: !video.is_pinned })}
-                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs text-zinc-700 transition hover:border-amber-500/40 hover:text-amber-700 dark:border-white/10 dark:bg-zinc-800/80 dark:text-zinc-200 dark:hover:text-amber-300"
+                      className="inline-flex items-center gap-1 rounded-full border border-porcelain-200 bg-porcelain-50 px-3 py-1 text-xs text-ink-700 transition hover:border-champagne-500/50 hover:text-champagne-700 dark:border-white/10 dark:bg-obsidian-850 dark:text-ink-200 dark:hover:text-champagne-300"
                     >
                       <Pin className="h-3.5 w-3.5" /> {video.is_pinned ? "取消置顶" : "置顶"}
                     </button>
@@ -279,7 +281,7 @@ export function VideoInspectorDrawer({
                       onClick={() =>
                         overrideMut.mutate({ manual_override: "force_exclude" })
                       }
-                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs text-rose-600 transition hover:border-rose-500/40 hover:bg-rose-500/10 dark:border-white/10 dark:bg-zinc-800/80 dark:text-rose-300"
+                      className="inline-flex items-center gap-1 rounded-full border border-porcelain-200 bg-porcelain-50 px-3 py-1 text-xs text-garnet-600 transition hover:border-garnet-500/40 hover:bg-garnet-500/10 dark:border-white/10 dark:bg-obsidian-850 dark:text-garnet-300"
                     >
                       <Ban className="h-3.5 w-3.5" /> 从本话题屏蔽
                     </button>
@@ -289,23 +291,23 @@ export function VideoInspectorDrawer({
             )}
 
             {/* Tabs */}
-            <div className="mt-5 flex gap-1 rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-white/[0.07] dark:bg-zinc-900/60">
+            <div className="mt-5 flex gap-1 rounded-full border border-porcelain-200 bg-porcelain-100/90 p-1 dark:border-white/[0.08] dark:bg-obsidian-900">
               <button
                 onClick={() => setActiveTab("summary")}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition ${
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-xs font-medium transition ${
                   activeTab === "summary"
-                    ? "bg-white text-indigo-600 shadow-xs dark:bg-indigo-500/20 dark:text-indigo-200 dark:shadow-none"
-                    : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+                    ? "bg-ink-900 text-porcelain-50 shadow-xs dark:bg-ink-50 dark:text-obsidian-950"
+                    : "text-ink-600 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100"
                 }`}
               >
                 <Sparkles className="h-3.5 w-3.5" /> AI 摘要与高光 ({video.ai_highlights.length})
               </button>
               <button
                 onClick={() => setActiveTab("transcript")}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition ${
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-xs font-medium transition ${
                   activeTab === "transcript"
-                    ? "bg-white text-indigo-600 shadow-xs dark:bg-indigo-500/20 dark:text-indigo-200 dark:shadow-none"
-                    : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+                    ? "bg-ink-900 text-porcelain-50 shadow-xs dark:bg-ink-50 dark:text-obsidian-950"
+                    : "text-ink-600 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100"
                 }`}
               >
                 <FileText className="h-3.5 w-3.5" /> 带时间戳字幕 ({video.subtitle_segments.length})
@@ -313,16 +315,17 @@ export function VideoInspectorDrawer({
             </div>
 
             {activeTab === "summary" ? (
-              <div className="mt-4 space-y-4">
+              <div className="mt-5 space-y-4">
                 {video.summary_status === "done" ? (
                   <>
                     {video.ai_teaser && (
-                      <div className="rounded-xl border border-indigo-500/25 bg-indigo-50 px-4 py-3 text-sm font-medium text-indigo-900 dark:bg-indigo-500/10 dark:text-indigo-100">
-                        ✨ {video.ai_teaser}
+                      <div className="flex items-start gap-2.5 border-l-2 border-champagne-500 bg-champagne-50/90 px-4 py-3 text-sm font-medium text-ink-900 dark:border-champagne-400 dark:bg-champagne-400/[0.08] dark:text-champagne-100">
+                        <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-champagne-600 dark:text-champagne-300" />
+                        <span>{video.ai_teaser}</span>
                       </div>
                     )}
                     {video.ai_summary && (
-                      <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm leading-relaxed text-zinc-700 dark:border-white/[0.07] dark:bg-zinc-900/50 dark:text-zinc-200">
+                      <div className="rounded-2xl border border-porcelain-200/90 bg-white p-4 text-sm leading-relaxed text-ink-700 dark:border-white/[0.07] dark:bg-obsidian-900/70 dark:text-ink-200">
                         {video.ai_summary}
                       </div>
                     )}
@@ -331,7 +334,7 @@ export function VideoInspectorDrawer({
                         {video.ai_tags.map((tag) => (
                           <span
                             key={tag}
-                            className="rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-300"
+                            className="rounded-full border border-porcelain-200 bg-white px-2.5 py-0.5 text-xs text-ink-600 dark:border-white/10 dark:bg-obsidian-900 dark:text-ink-300"
                           >
                             # {tag}
                           </span>
@@ -340,7 +343,7 @@ export function VideoInspectorDrawer({
                     )}
                     {video.ai_highlights.length > 0 && (
                       <div>
-                        <h4 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        <h4 className="mb-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-400">
                           高光时间轴（点击直达对应秒数）
                         </h4>
                         <div className="space-y-2">
@@ -348,12 +351,12 @@ export function VideoInspectorDrawer({
                             <button
                               key={`${h.seconds}-${idx}`}
                               onClick={() => handleJumpTimestamp(h.seconds, h.url)}
-                              className="flex w-full items-start gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-left transition hover:border-indigo-500/40 hover:bg-indigo-50/70 dark:border-white/[0.06] dark:bg-zinc-900/60 dark:hover:bg-indigo-500/[0.07]"
+                              className="group/hl flex w-full items-start gap-3 rounded-2xl border border-porcelain-200/90 bg-white px-3.5 py-3 text-left transition hover:border-garnet-500/40 hover:bg-garnet-50/40 dark:border-white/[0.07] dark:bg-obsidian-900/70 dark:hover:border-garnet-400/35 dark:hover:bg-garnet-500/[0.07]"
                             >
-                              <span className="mt-0.5 shrink-0 rounded-md bg-indigo-500/15 px-2 py-0.5 font-mono text-xs font-semibold text-indigo-700 tabular-nums dark:bg-indigo-500/20 dark:text-indigo-300">
+                              <span className="mt-0.5 shrink-0 rounded-md bg-garnet-600/12 px-2 py-0.5 font-mono text-xs font-semibold text-garnet-700 tabular-nums transition group-hover/hl:bg-garnet-600 group-hover/hl:text-white dark:bg-garnet-500/20 dark:text-garnet-300 dark:group-hover/hl:bg-garnet-500 dark:group-hover/hl:text-white">
                                 {h.time}
                               </span>
-                              <span className="text-sm leading-relaxed text-zinc-700 dark:text-zinc-200">
+                              <span className="text-sm leading-relaxed text-ink-700 dark:text-ink-200">
                                 {h.text}
                               </span>
                             </button>
@@ -363,14 +366,14 @@ export function VideoInspectorDrawer({
                     )}
                   </>
                 ) : (
-                  <div className="rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/70 p-8 text-center dark:border-white/10 dark:bg-zinc-900/30">
-                    <Sparkles className="mx-auto h-7 w-7 text-zinc-400 dark:text-zinc-600" />
-                    <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+                  <div className="rounded-2xl border border-dashed border-porcelain-300 bg-white/70 p-8 text-center dark:border-white/10 dark:bg-obsidian-900/40">
+                    <Sparkles className="mx-auto h-7 w-7 text-ink-400 dark:text-ink-600" />
+                    <p className="mt-2 text-sm text-ink-600 dark:text-ink-400">
                       当前尚未生成 AI 摘要（字幕状态：{video.subtitle_status}，摘要状态：
                       {video.summary_status}）
                     </p>
                     {video.description && (
-                      <p className="mt-3 text-left text-xs leading-relaxed text-zinc-500">
+                      <p className="mt-3 text-left text-xs leading-relaxed text-ink-500">
                         原视频简介：{video.description}
                       </p>
                     )}
@@ -378,34 +381,34 @@ export function VideoInspectorDrawer({
                 )}
               </div>
             ) : (
-              <div className="mt-4 space-y-3">
+              <div className="mt-5 space-y-3">
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400 dark:text-zinc-500" />
+                  <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-ink-400" />
                   <input
                     value={transcriptQuery}
                     onChange={(e) => setTranscriptQuery(e.target.value)}
                     placeholder="在字幕中搜索关键词..."
-                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2 pl-9 pr-3 text-sm text-zinc-900 placeholder-zinc-400 outline-none focus:border-indigo-500/60 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder-zinc-500"
+                    className="w-full rounded-full border border-porcelain-200 bg-white py-2 pl-10 pr-4 text-sm text-ink-900 placeholder-ink-400 outline-none focus:border-garnet-500 dark:border-white/10 dark:bg-obsidian-900 dark:text-ink-100 dark:placeholder-ink-500 dark:focus:border-garnet-400"
                   />
                 </div>
                 {filteredSegments.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500 dark:border-white/10">
+                  <div className="rounded-2xl border border-dashed border-porcelain-300 bg-white/60 p-8 text-center text-sm text-ink-500 dark:border-white/10 dark:bg-obsidian-900/30">
                     {video.subtitle_segments.length === 0
                       ? "暂无可用字幕（需先在账号中心绑定 B 站登录态并抓取字幕）"
                       : "未找到匹配的字幕行"}
                   </div>
                 ) : (
-                  <div className="max-h-[420px] space-y-1 overflow-y-auto rounded-xl border border-zinc-200 bg-zinc-50 p-2 dark:border-white/[0.06] dark:bg-zinc-900/40">
+                  <div className="max-h-[420px] space-y-1 overflow-y-auto rounded-2xl border border-porcelain-200/90 bg-white p-2 dark:border-white/[0.07] dark:bg-obsidian-900/60">
                     {filteredSegments.map((seg, idx) => (
                       <button
                         key={`${seg.start}-${idx}`}
                         onClick={() => handleJumpTimestamp(seg.start)}
-                        className="flex w-full items-start gap-3 rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-zinc-200/60 dark:hover:bg-white/[0.05]"
+                        className="flex w-full items-start gap-3 rounded-xl px-3 py-1.5 text-left text-xs transition hover:bg-porcelain-100 dark:hover:bg-white/[0.05]"
                       >
-                        <span className="shrink-0 font-mono text-indigo-600 tabular-nums dark:text-indigo-400">
+                        <span className="shrink-0 font-mono text-garnet-600 tabular-nums dark:text-garnet-400">
                           {formatDuration(seg.start)}
                         </span>
-                        <span className="leading-relaxed text-zinc-700 dark:text-zinc-300">
+                        <span className="leading-relaxed text-ink-700 dark:text-ink-300">
                           {seg.text}
                         </span>
                       </button>

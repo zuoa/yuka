@@ -95,25 +95,25 @@ export function BiliQrLoginModal({ open, onClose }: BiliQrLoginModalProps) {
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 backdrop-blur-xs dark:bg-black/75"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 backdrop-blur-xs dark:bg-black/75"
     >
-      <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-zinc-900">
+      <div className="w-full max-w-md rounded-3xl border border-porcelain-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-obsidian-900">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-base font-semibold text-zinc-900 dark:text-zinc-100">
-            <Smartphone className="h-4 w-4 text-pink-500 dark:text-pink-400" /> B 站扫码登录（自动续期闭环）
+          <div className="flex items-center gap-2 font-display text-xl font-semibold text-ink-900 dark:text-ink-50">
+            <Smartphone className="h-4 w-4 text-garnet-600 dark:text-garnet-400" /> B 站扫码登录
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-white/[0.06] dark:hover:text-zinc-200"
+            className="rounded-full p-1.5 text-ink-400 hover:bg-porcelain-100 hover:text-ink-700 dark:hover:bg-white/[0.06] dark:hover:text-ink-200"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="mt-5 flex flex-col items-center">
-          <div className="relative flex h-56 w-56 items-center justify-center overflow-hidden rounded-2xl border border-zinc-200 bg-white p-3 dark:border-white/10">
+          <div className="relative flex h-56 w-56 items-center justify-center overflow-hidden rounded-2xl border border-porcelain-200 bg-white p-3 dark:border-white/10">
             {status === "loading" ? (
-              <Loader2 className="h-8 w-8 animate-spin text-zinc-700" />
+              <Loader2 className="h-8 w-8 animate-spin text-ink-600" />
             ) : status === "success" ? (
               <div className="flex flex-col items-center gap-2 text-emerald-600">
                 <CheckCircle2 className="h-14 w-14" />
@@ -122,7 +122,7 @@ export function BiliQrLoginModal({ open, onClose }: BiliQrLoginModalProps) {
             ) : qrImg ? (
               <img src={qrImg} alt="Bilibili QR" className="h-full w-full object-contain" />
             ) : (
-              <span className="text-xs text-zinc-500">二维码加载失败</span>
+              <span className="text-xs text-ink-500">二维码加载失败</span>
             )}
           </div>
 
@@ -131,27 +131,27 @@ export function BiliQrLoginModal({ open, onClose }: BiliQrLoginModalProps) {
               status === "success"
                 ? "text-emerald-600 dark:text-emerald-400"
                 : status === "expired" || status === "error"
-                  ? "text-rose-600 dark:text-rose-400"
+                  ? "text-garnet-600 dark:text-garnet-400"
                   : status === "scanned"
-                    ? "text-amber-600 dark:text-amber-300"
-                    : "text-zinc-600 dark:text-zinc-400"
+                    ? "text-champagne-600 dark:text-champagne-300"
+                    : "text-ink-500"
             }`}
           >
             {message}
           </p>
 
-          <div className="mt-5 flex w-full gap-2">
+          <div className="mt-5 flex w-full gap-2.5">
             {status !== "success" && (
               <button
                 onClick={startQr}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 py-2.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-porcelain-200 bg-porcelain-50 py-2.5 text-xs font-medium text-ink-700 transition hover:bg-porcelain-200/70 dark:border-white/10 dark:bg-obsidian-850 dark:text-ink-200 dark:hover:bg-white/[0.08]"
               >
                 <RefreshCw className="h-3.5 w-3.5" /> 刷新二维码
               </button>
             )}
             <button
               onClick={onClose}
-              className="flex-1 rounded-xl bg-indigo-500 py-2.5 text-xs font-semibold text-white transition hover:bg-indigo-400"
+              className="flex-1 rounded-full bg-garnet-600 py-2.5 text-xs font-semibold text-white transition hover:bg-garnet-700 dark:bg-garnet-500 dark:hover:bg-garnet-400"
             >
               {status === "success" ? "完成" : "关闭"}
             </button>

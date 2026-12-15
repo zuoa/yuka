@@ -38,5 +38,5 @@ export function platformLabel(platform: string): { name: string; color: string }
     douyu: { name: "斗鱼", color: "#ff5d23" },
     youtube: { name: "YouTube", color: "#ef4444" },
   };
-  return map[platform] || { name: platform, color: "#6366f1" };
+  return map[platform] || { name: platform, color: "#b42344" };
 }

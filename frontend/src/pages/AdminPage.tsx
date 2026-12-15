@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { BiliQrLoginModal } from "../components/BiliQrLoginModal";
+import { TopicIcon } from "../components/TopicIcon";
 import { api } from "../lib/api";
 import { formatRelativeDate } from "../lib/format";
 import type { PlatformMeta, TopicSummary } from "../types";
@@ -140,17 +141,19 @@ export function AdminPage({
 
   if (!isAdmin) {
     return (
-      <div className="mx-auto max-w-md py-20 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+      <div className="mx-auto max-w-md py-24 text-center">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-garnet-600/12 text-garnet-600 dark:bg-garnet-500/15 dark:text-garnet-400">
           <Lock className="h-6 w-6" />
         </div>
-        <h1 className="mt-4 text-xl font-bold text-zinc-900 dark:text-white">需要管理员权限</h1>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+        <h1 className="mt-5 font-display text-3xl font-semibold text-ink-900 dark:text-ink-50">
+          需要管理员权限
+        </h1>
+        <p className="mt-2 text-sm leading-relaxed text-ink-600 dark:text-ink-400">
           登录后可配置聚合话题规则、扫码绑定 B 站自动续期登录态与管理 AI 摘要流水线。
         </p>
         <button
           onClick={onOpenLogin}
-          className="mt-6 rounded-xl bg-indigo-500 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400"
+          className="mt-7 rounded-full bg-garnet-600 px-7 py-2.5 text-sm font-semibold text-white shadow-md shadow-garnet-600/20 transition hover:bg-garnet-700 dark:bg-garnet-500 dark:hover:bg-garnet-400"
         >
           立即登录
         </button>
@@ -159,42 +162,47 @@ export function AdminPage({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div className="space-y-7">
+      <div className="flex flex-col justify-between gap-5 border-b border-porcelain-200/90 pb-6 dark:border-white/[0.08] sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">管理工作台</h1>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            话题聚合规则配置、多平台登录态保活与字幕/AI 流水线监控
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-garnet-600 dark:text-garnet-400">
+            Control Room
+          </div>
+          <h1 className="mt-1 font-display text-3xl font-semibold text-ink-900 dark:text-ink-50 sm:text-4xl">
+            管理工作台
+          </h1>
+          <p className="mt-1 text-sm text-ink-600 dark:text-ink-400">
+            话题聚合规则配置、多平台登录态保活与字幕 / AI 流水线监控
           </p>
         </div>
 
-        <div className="flex gap-1 rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-white/[0.08] dark:bg-zinc-900">
+        <div className="flex gap-1 rounded-full border border-porcelain-200 bg-porcelain-100/90 p-1 dark:border-white/[0.08] dark:bg-obsidian-900">
           <button
             onClick={() => setTab("topics")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition ${
               tab === "topics"
-                ? "bg-white text-indigo-600 shadow-xs dark:bg-indigo-500/20 dark:text-indigo-200 dark:shadow-none"
-                : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+                ? "bg-ink-900 text-porcelain-50 shadow-xs dark:bg-ink-50 dark:text-obsidian-950"
+                : "text-ink-600 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100"
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" /> 话题与规则
           </button>
           <button
             onClick={() => setTab("accounts")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition ${
               tab === "accounts"
-                ? "bg-white text-indigo-600 shadow-xs dark:bg-indigo-500/20 dark:text-indigo-200 dark:shadow-none"
-                : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+                ? "bg-ink-900 text-porcelain-50 shadow-xs dark:bg-ink-50 dark:text-obsidian-950"
+                : "text-ink-600 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100"
             }`}
           >
             <KeyRound className="h-3.5 w-3.5" /> 平台账号中心
           </button>
           <button
             onClick={() => setTab("pipeline")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition ${
               tab === "pipeline"
-                ? "bg-white text-indigo-600 shadow-xs dark:bg-indigo-500/20 dark:text-indigo-200 dark:shadow-none"
-                : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+                ? "bg-ink-900 text-porcelain-50 shadow-xs dark:bg-ink-50 dark:text-obsidian-950"
+                : "text-ink-600 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100"
             }`}
           >
             <Activity className="h-3.5 w-3.5" /> 流水线监控
@@ -203,7 +211,7 @@ export function AdminPage({
       </div>
 
       {toast && (
-        <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-2.5 text-xs text-indigo-700 dark:text-indigo-200">
+        <div className="rounded-2xl border border-champagne-500/30 bg-champagne-50/90 px-4 py-2.5 text-xs text-champagne-800 dark:border-champagne-400/25 dark:bg-champagne-400/10 dark:text-champagne-200">
           {toast}
         </div>
       )}
@@ -214,7 +222,7 @@ export function AdminPage({
           <div className="flex justify-end">
             <button
               onClick={onCreateTopic}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-400"
+              className="inline-flex items-center gap-1.5 rounded-full bg-garnet-600 px-5 py-2 text-xs font-semibold text-white shadow-sm shadow-garnet-600/20 transition hover:bg-garnet-700 dark:bg-garnet-500 dark:hover:bg-garnet-400"
             >
               <Plus className="h-4 w-4" /> 新建聚合话题
             </button>
@@ -224,25 +232,34 @@ export function AdminPage({
             {topics.map((t) => (
               <div
                 key={t.id}
-                className="flex flex-col justify-between gap-4 rounded-2xl border border-zinc-200/90 bg-white p-5 shadow-xs dark:border-white/[0.08] dark:bg-zinc-900/60 dark:shadow-none sm:flex-row sm:items-center"
+                className="flex flex-col justify-between gap-4 rounded-2xl border border-porcelain-200/90 bg-white p-5 shadow-2xs dark:border-white/[0.08] dark:bg-obsidian-900/80 dark:shadow-none sm:flex-row sm:items-center"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2.5">
-                    <span className="text-xl">{t.icon}</span>
-                    <span className="text-base font-semibold text-zinc-900 dark:text-white">
+                    <span
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-porcelain-200/80 dark:border-white/10"
+                      style={{ backgroundColor: `${t.accent_color || "#b42344"}1a` }}
+                    >
+                      <TopicIcon
+                        name={t.icon}
+                        className="h-4 w-4"
+                        style={{ color: t.accent_color || "#b42344" }}
+                      />
+                    </span>
+                    <span className="font-display text-xl font-semibold text-ink-900 dark:text-ink-50">
                       {t.name}
                     </span>
-                    <span className="font-mono text-xs text-zinc-500">/{t.slug}</span>
+                    <span className="font-mono text-xs text-ink-400">/{t.slug}</span>
                     {!t.enabled && (
-                      <span className="rounded bg-zinc-200 px-2 py-0.5 text-[10px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                      <span className="rounded-full bg-porcelain-200 px-2 py-0.5 text-[10px] text-ink-600 dark:bg-obsidian-800 dark:text-ink-400">
                         已暂停
                       </span>
                     )}
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                    <span>视频 {t.video_count}</span>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
+                    <span className="font-mono">视频 {t.video_count}</span>
                     <span>·</span>
-                    <span>周期 {t.sync_interval_min} 分钟</span>
+                    <span className="font-mono">周期 {t.sync_interval_min} 分钟</span>
                     <span>·</span>
                     <span>
                       搜索词：
@@ -257,13 +274,13 @@ export function AdminPage({
                   <button
                     disabled={syncTopicMut.isPending}
                     onClick={() => syncTopicMut.mutate(t.id)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-700 transition hover:border-indigo-500/40 hover:text-indigo-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:text-indigo-200"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-porcelain-200 bg-porcelain-50 px-3.5 py-1.5 text-xs font-medium text-ink-700 transition hover:border-garnet-500/40 hover:text-garnet-700 dark:border-white/10 dark:bg-obsidian-850 dark:text-ink-200 dark:hover:border-garnet-400/40 dark:hover:text-garnet-300"
                   >
                     <RefreshCw className="h-3.5 w-3.5" /> 立即同步
                   </button>
                   <button
                     onClick={() => onEditTopic(t)}
-                    className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-700 transition hover:bg-zinc-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
+                    className="rounded-full border border-porcelain-200 bg-porcelain-50 px-3.5 py-1.5 text-xs font-medium text-ink-700 transition hover:bg-porcelain-200/70 dark:border-white/10 dark:bg-obsidian-850 dark:text-ink-200 dark:hover:bg-white/[0.08]"
                   >
                     编辑规则
                   </button>
@@ -273,7 +290,7 @@ export function AdminPage({
                         deleteTopicMut.mutate(t.id);
                       }
                     }}
-                    className="rounded-xl p-1.5 text-zinc-400 transition hover:bg-rose-500/10 hover:text-rose-500 dark:text-zinc-500 dark:hover:text-rose-400"
+                    className="rounded-full p-2 text-ink-400 transition hover:bg-garnet-500/10 hover:text-garnet-600 dark:hover:text-garnet-400"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -281,7 +298,7 @@ export function AdminPage({
               </div>
             ))}
             {topics.length === 0 && (
-              <div className="rounded-2xl border border-dashed border-zinc-300 bg-white/60 py-12 text-center text-sm text-zinc-500 dark:border-white/10 dark:bg-transparent">
+              <div className="rounded-3xl border border-dashed border-porcelain-300 bg-white/60 py-14 text-center text-sm text-ink-500 dark:border-white/10 dark:bg-obsidian-900/30">
                 暂无话题，点击右上角「新建聚合话题」开始配置。
               </div>
             )}
@@ -292,14 +309,13 @@ export function AdminPage({
       {/* TAB 2: ACCOUNTS */}
       {tab === "accounts" && (
         <div className="space-y-6">
-          {/* Platform capability cards */}
           <div className="grid gap-4 md:grid-cols-2">
             {platforms.map((p) => {
               const platAccounts = accounts.filter((a) => a.platform === p.platform_id);
               return (
                 <div
                   key={p.platform_id}
-                  className="rounded-2xl border border-zinc-200/90 bg-white p-5 shadow-xs dark:border-white/[0.08] dark:bg-zinc-900/60 dark:shadow-none"
+                  className="rounded-2xl border border-porcelain-200/90 bg-white p-5 shadow-2xs dark:border-white/[0.08] dark:bg-obsidian-900/80 dark:shadow-none"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -308,20 +324,20 @@ export function AdminPage({
                           className="h-2.5 w-2.5 rounded-full"
                           style={{ backgroundColor: p.brand_color }}
                         />
-                        <h3 className="text-base font-semibold text-zinc-900 dark:text-white">
+                        <h3 className="text-base font-semibold text-ink-900 dark:text-ink-50">
                           {p.display_name}
                         </h3>
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                             p.implemented
                               ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                              : "bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
+                              : "bg-porcelain-200 text-ink-600 dark:bg-obsidian-800 dark:text-ink-400"
                           }`}
                         >
                           {p.implemented ? "已接入" : "扩展预留"}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+                      <p className="mt-1 text-xs text-ink-600 dark:text-ink-400">
                         {p.description}
                       </p>
                     </div>
@@ -329,47 +345,46 @@ export function AdminPage({
                     {p.implemented && p.capabilities.includes("qr_login") && (
                       <button
                         onClick={() => setQrOpen(true)}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-pink-500 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-pink-400"
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-garnet-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-garnet-700 dark:bg-garnet-500 dark:hover:bg-garnet-400"
                       >
                         <QrCode className="h-3.5 w-3.5" /> 扫码登录
                       </button>
                     )}
                   </div>
 
-                  {/* Connected accounts under this platform */}
                   {platAccounts.length > 0 && (
                     <div className="mt-4 space-y-2.5">
                       {platAccounts.map((acc) => (
                         <div
                           key={acc.id}
-                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200/80 bg-zinc-50 p-3 text-xs dark:border-white/[0.06] dark:bg-zinc-950/70"
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-porcelain-200/80 bg-porcelain-50 p-3 text-xs dark:border-white/[0.06] dark:bg-obsidian-950/70"
                         >
                           <div className="space-y-1">
                             <div className="flex items-center gap-2">
                               <CheckCircle2
                                 className={`h-4 w-4 ${
                                   acc.status === "active"
-                                    ? "text-emerald-500 dark:text-emerald-400"
-                                    : "text-amber-500 dark:text-amber-400"
+                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    : "text-champagne-600 dark:text-champagne-400"
                                 }`}
                               />
-                              <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                              <span className="font-medium text-ink-900 dark:text-ink-100">
                                 {acc.nickname || acc.label}
                               </span>
                               {acc.platform_uid && (
-                                <span className="font-mono text-[11px] text-zinc-500">
+                                <span className="font-mono text-[11px] text-ink-400">
                                   UID {acc.platform_uid}
                                 </span>
                               )}
                             </div>
-                            <div className="flex flex-wrap gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                            <div className="flex flex-wrap gap-2 text-[11px] text-ink-500">
                               <span>Cookie: {acc.has_cookie ? "已加密保存" : "缺失"}</span>
                               <span>·</span>
                               <span
                                 className={
                                   acc.has_refresh_token
                                     ? "text-emerald-600 dark:text-emerald-400"
-                                    : "text-amber-600 dark:text-amber-400"
+                                    : "text-champagne-600 dark:text-champagne-400"
                                 }
                               >
                                 自动续期 Token: {acc.has_refresh_token ? "就绪" : "缺失（建议扫码）"}
@@ -382,7 +397,7 @@ export function AdminPage({
                               )}
                             </div>
                             {acc.last_error && (
-                              <div className="text-[11px] text-rose-600 dark:text-rose-400">
+                              <div className="text-[11px] text-garnet-600 dark:text-garnet-400">
                                 最近错误：{acc.last_error}
                               </div>
                             )}
@@ -392,13 +407,13 @@ export function AdminPage({
                             <button
                               disabled={refreshAccMut.isPending}
                               onClick={() => refreshAccMut.mutate(acc.id)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs text-zinc-700 hover:border-indigo-500/40 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200"
+                              className="inline-flex items-center gap-1 rounded-full border border-porcelain-200 bg-white px-3 py-1 text-xs text-ink-700 hover:border-garnet-500/40 dark:border-white/10 dark:bg-obsidian-900 dark:text-ink-200"
                             >
                               <RefreshCw className="h-3 w-3" /> 检测/刷新
                             </button>
                             <button
                               onClick={() => deleteAccMut.mutate(acc.id)}
-                              className="rounded-lg p-1 text-zinc-400 hover:bg-rose-500/10 hover:text-rose-500 dark:text-zinc-500 dark:hover:text-rose-400"
+                              className="rounded-full p-1.5 text-ink-400 hover:bg-garnet-500/10 hover:text-garnet-600 dark:hover:text-garnet-400"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -412,12 +427,11 @@ export function AdminPage({
             })}
           </div>
 
-          {/* Manual Cookie Import Fallback */}
-          <div className="rounded-2xl border border-zinc-200/90 bg-white p-5 shadow-xs dark:border-white/[0.08] dark:bg-zinc-900/50 dark:shadow-none">
-            <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+          <div className="rounded-2xl border border-porcelain-200/90 bg-white p-5 shadow-2xs dark:border-white/[0.08] dark:bg-obsidian-900/70 dark:shadow-none">
+            <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-100">
               手动导入 B 站 Cookie（备选方式，推荐上方直接扫码）
             </h3>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-ink-500">
               支持浏览器请求头格式（SESSDATA=...; bili_jct=...）、JSON 导出或 Netscape Cookie 文件文本。
             </p>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
@@ -426,19 +440,19 @@ export function AdminPage({
                 value={manualCookie}
                 onChange={(e) => setManualCookie(e.target.value)}
                 placeholder="粘贴完整 Cookie 字符串..."
-                className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-900 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 sm:col-span-2"
+                className="rounded-xl border border-porcelain-200 bg-porcelain-50 p-3 text-xs text-ink-900 outline-none focus:border-garnet-500 dark:border-white/10 dark:bg-obsidian-950 dark:text-ink-100 dark:focus:border-garnet-400 sm:col-span-2"
               />
               <div className="flex flex-col justify-between gap-2">
                 <input
                   value={manualRefreshToken}
                   onChange={(e) => setManualRefreshToken(e.target.value)}
                   placeholder="可选：ac_time_value (refresh_token)"
-                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100"
+                  className="rounded-xl border border-porcelain-200 bg-porcelain-50 px-3 py-2 text-xs text-ink-900 outline-none focus:border-garnet-500 dark:border-white/10 dark:bg-obsidian-950 dark:text-ink-100 dark:focus:border-garnet-400"
                 />
                 <button
                   disabled={!manualCookie.trim() || importCookieMut.isPending}
                   onClick={() => importCookieMut.mutate()}
-                  className="rounded-xl bg-zinc-900 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+                  className="rounded-full bg-ink-900 py-2 text-xs font-semibold text-porcelain-50 transition hover:bg-garnet-600 disabled:opacity-40 dark:bg-ink-50 dark:text-obsidian-950 dark:hover:bg-garnet-500 dark:hover:text-white"
                 >
                   加密保存 Cookie
                 </button>
@@ -453,38 +467,44 @@ export function AdminPage({
         <div className="space-y-6">
           {dashboard && (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/[0.08] dark:bg-zinc-900/60 dark:shadow-none">
-                <div className="text-xs text-zinc-500">总视频数 / 话题数</div>
-                <div className="mt-1 text-2xl font-bold tabular-nums text-zinc-900 dark:text-white">
+              <div className="rounded-2xl border border-porcelain-200/90 bg-white p-5 shadow-2xs dark:border-white/[0.08] dark:bg-obsidian-900/80 dark:shadow-none">
+                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-400">
+                  总视频数 / 话题数
+                </div>
+                <div className="mt-1.5 font-display text-3xl font-semibold tabular-nums text-ink-900 dark:text-ink-50">
                   {dashboard.metrics.total_videos}{" "}
-                  <span className="text-sm font-normal text-zinc-500">
+                  <span className="font-mono text-sm font-normal text-ink-400">
                     / {dashboard.metrics.total_topics}
                   </span>
                 </div>
               </div>
-              <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/[0.08] dark:bg-zinc-900/60 dark:shadow-none">
-                <div className="text-xs text-zinc-500">待抓字幕 / 已获取</div>
-                <div className="mt-1 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-300">
+              <div className="rounded-2xl border border-porcelain-200/90 bg-white p-5 shadow-2xs dark:border-white/[0.08] dark:bg-obsidian-900/80 dark:shadow-none">
+                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-400">
+                  待抓字幕 / 已获取
+                </div>
+                <div className="mt-1.5 font-display text-3xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
                   {dashboard.metrics.pending_subtitles}{" "}
-                  <span className="text-sm font-normal text-zinc-500">
+                  <span className="font-mono text-sm font-normal text-ink-400">
                     / {dashboard.metrics.fetched_subtitles}
                   </span>
                 </div>
               </div>
-              <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/[0.08] dark:bg-zinc-900/60 dark:shadow-none">
-                <div className="text-xs text-zinc-500">待生成 AI 摘要 / 已完成</div>
-                <div className="mt-1 text-2xl font-bold tabular-nums text-indigo-600 dark:text-indigo-300">
+              <div className="rounded-2xl border border-porcelain-200/90 bg-white p-5 shadow-2xs dark:border-white/[0.08] dark:bg-obsidian-900/80 dark:shadow-none">
+                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-400">
+                  待生成 AI 摘要 / 已完成
+                </div>
+                <div className="mt-1.5 font-display text-3xl font-semibold tabular-nums text-champagne-600 dark:text-champagne-300">
                   {dashboard.metrics.pending_summaries}{" "}
-                  <span className="text-sm font-normal text-zinc-500">
+                  <span className="font-mono text-sm font-normal text-ink-400">
                     / {dashboard.metrics.done_summaries}
                   </span>
                 </div>
               </div>
-              <div className="flex flex-col justify-center gap-2 rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/[0.08] dark:bg-zinc-900/60 dark:shadow-none">
+              <div className="flex flex-col justify-center gap-2 rounded-2xl border border-porcelain-200/90 bg-white p-4 shadow-2xs dark:border-white/[0.08] dark:bg-obsidian-900/80 dark:shadow-none">
                 <button
                   disabled={subtitleBatchMut.isPending}
                   onClick={() => subtitleBatchMut.mutate()}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500/15 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500/25 disabled:opacity-40 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full bg-emerald-500/15 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500/25 disabled:opacity-40 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30"
                 >
                   <Subtitles className="h-3.5 w-3.5" />
                   {subtitleBatchMut.isPending ? "抓取中..." : "立即批量抓取字幕"}
@@ -492,7 +512,7 @@ export function AdminPage({
                 <button
                   disabled={summaryBatchMut.isPending}
                   onClick={() => summaryBatchMut.mutate()}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-500/15 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-500/25 disabled:opacity-40 dark:bg-indigo-500/20 dark:text-indigo-300 dark:hover:bg-indigo-500/30"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full bg-champagne-500/15 py-2 text-xs font-semibold text-champagne-700 transition hover:bg-champagne-500/25 disabled:opacity-40 dark:bg-champagne-400/20 dark:text-champagne-200 dark:hover:bg-champagne-400/30"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   {summaryBatchMut.isPending ? "生成中..." : "立即批量生成摘要"}
@@ -501,14 +521,13 @@ export function AdminPage({
             </div>
           )}
 
-          {/* Runs log table */}
-          <div className="overflow-hidden rounded-2xl border border-zinc-200/90 bg-white shadow-xs dark:border-white/[0.08] dark:bg-zinc-900/50 dark:shadow-none">
-            <div className="border-b border-zinc-200/80 px-5 py-3 text-xs font-semibold text-zinc-700 dark:border-white/[0.06] dark:text-zinc-300">
+          <div className="overflow-hidden rounded-2xl border border-porcelain-200/90 bg-white shadow-2xs dark:border-white/[0.08] dark:bg-obsidian-900/70 dark:shadow-none">
+            <div className="border-b border-porcelain-200/80 px-5 py-3 text-xs font-semibold text-ink-700 dark:border-white/[0.06] dark:text-ink-200">
               最近任务执行记录
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-zinc-200/80 text-zinc-500 dark:border-white/[0.06]">
+                <thead className="border-b border-porcelain-200/80 text-ink-400 dark:border-white/[0.06]">
                   <tr>
                     <th className="px-4 py-2.5">类型</th>
                     <th className="px-4 py-2.5">状态</th>
@@ -516,10 +535,10 @@ export function AdminPage({
                     <th className="px-4 py-2.5">开始时间</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-200/70 text-zinc-700 dark:divide-white/[0.04] dark:text-zinc-300">
+                <tbody className="divide-y divide-porcelain-200/70 text-ink-700 dark:divide-white/[0.04] dark:text-ink-300">
                   {(dashboard?.runs || []).map((r) => (
                     <tr key={r.id}>
-                      <td className="px-4 py-2.5 font-mono text-zinc-900 dark:text-zinc-200">
+                      <td className="px-4 py-2.5 font-mono text-ink-900 dark:text-ink-100">
                         {r.task_type}
                       </td>
                       <td className="px-4 py-2.5">
@@ -528,24 +547,24 @@ export function AdminPage({
                             r.status === "success"
                               ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                               : r.status === "failed"
-                                ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
-                                : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                ? "bg-garnet-500/15 text-garnet-700 dark:text-garnet-300"
+                                : "bg-champagne-500/15 text-champagne-700 dark:text-champagne-300"
                           }`}
                         >
                           {r.status}
                         </span>
                       </td>
-                      <td className="max-w-md truncate px-4 py-2.5 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                      <td className="max-w-md truncate px-4 py-2.5 font-mono text-[11px] text-ink-500">
                         {r.error_message || JSON.stringify(r.stats)}
                       </td>
-                      <td className="px-4 py-2.5 text-zinc-500">
+                      <td className="px-4 py-2.5 text-ink-400">
                         {formatRelativeDate(r.started_at)}
                       </td>
                     </tr>
                   ))}
                   {(!dashboard || dashboard.runs.length === 0) && (
                     <tr>
-                      <td colSpan={4} className="px-4 py-8 text-center text-zinc-500">
+                      <td colSpan={4} className="px-4 py-8 text-center text-ink-500">
                         暂无任务运行记录
                       </td>
                     </tr>
