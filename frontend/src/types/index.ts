@@ -218,3 +218,74 @@ export interface GlobalSearchResp {
   }[];
   videos: VideoItem[];
 }
+
+export type ThinkingMode = "auto" | "enabled" | "disabled";
+export type ThinkingProtocol = "auto" | "openai_reasoning" | "dashscope" | "volcengine";
+export type ReasoningEffort = "" | "minimal" | "low" | "medium" | "high";
+
+export interface LlmConfig {
+  base_url: string;
+  model: string;
+  has_api_key: boolean;
+  api_key_masked: string;
+  api_key_source: "db" | "env" | "none";
+  source: "db" | "env";
+  thinking_mode: ThinkingMode;
+  thinking_protocol: ThinkingProtocol;
+  resolved_thinking_protocol: string;
+  reasoning_effort: ReasoningEffort;
+  timeout: number;
+  temperature: number | null;
+  max_tokens: number;
+  map_max_tokens: number;
+  system_prompt: string;
+  extra_body: Record<string, unknown>;
+  effective_thinking_params: Record<string, unknown>;
+  updated_at: string | null;
+}
+
+export interface LlmConfigUpdatePayload {
+  base_url: string;
+  api_key?: string | null;
+  clear_api_key?: boolean;
+  model: string;
+  thinking_mode: ThinkingMode;
+  thinking_protocol: ThinkingProtocol;
+  reasoning_effort: ReasoningEffort;
+  timeout: number;
+  temperature: number | null;
+  max_tokens: number;
+  map_max_tokens: number;
+  system_prompt: string;
+  extra_body: Record<string, unknown>;
+}
+
+export interface LlmTestPayload {
+  base_url?: string;
+  api_key?: string | null;
+  clear_api_key?: boolean;
+  model?: string;
+  thinking_mode?: ThinkingMode;
+  thinking_protocol?: ThinkingProtocol;
+  reasoning_effort?: ReasoningEffort;
+  timeout?: number;
+  temperature?: number | null;
+  max_tokens?: number;
+  system_prompt?: string;
+  extra_body?: Record<string, unknown>;
+}
+
+export interface LlmTestResult {
+  ok: boolean;
+  latency_ms: number;
+  model: string;
+  reply_preview: string;
+  reasoning_preview: string;
+  effective_params: Record<string, unknown>;
+  error: string;
+}
+
+export interface LlmModelsResult {
+  models: string[];
+  error: string;
+}

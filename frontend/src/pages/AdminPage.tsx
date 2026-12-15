@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   CheckCircle2,
+  Cpu,
   KeyRound,
   Lock,
   Plus,
@@ -13,6 +14,7 @@ import {
   Subtitles,
   Trash2,
 } from "lucide-react";
+import { AdminLlmSettings } from "../components/AdminLlmSettings";
 import { BiliQrLoginModal } from "../components/BiliQrLoginModal";
 import { TopicIcon } from "../components/TopicIcon";
 import { api } from "../lib/api";
@@ -35,7 +37,7 @@ export function AdminPage({
   onEditTopic,
 }: AdminPageProps) {
   const qc = useQueryClient();
-  const [tab, setTab] = useState<"topics" | "accounts" | "pipeline">("topics");
+  const [tab, setTab] = useState<"topics" | "accounts" | "llm" | "pipeline">("topics");
   const [qrOpen, setQrOpen] = useState(false);
   const [manualCookie, setManualCookie] = useState("");
   const [manualRefreshToken, setManualRefreshToken] = useState("");
@@ -63,6 +65,12 @@ export function AdminPage({
     queryFn: () => api.getRunsDashboard(),
     enabled: isAdmin,
     refetchInterval: tab === "pipeline" ? 10000 : false,
+  });
+
+  const { data: llmConfig } = useQuery({
+    queryKey: ["admin-llm-settings"],
+    queryFn: () => api.getLlmSettings(),
+    enabled: isAdmin,
   });
 
   const syncTopicMut = useMutation({
@@ -172,11 +180,11 @@ export function AdminPage({
             管理工作台
           </h1>
           <p className="mt-1 text-sm text-ink-600 dark:text-ink-400">
-            话题聚合规则配置、多平台登录态保活与字幕 / AI 流水线监控
+            话题聚合规则配置、多平台登录态保活、大模型参数配置与 AI 流水线监控
           </p>
         </div>
 
-        <div className="flex gap-1 rounded-full border border-porcelain-200 bg-porcelain-100/90 p-1 dark:border-white/[0.08] dark:bg-obsidian-900">
+        <div className="flex flex-wrap gap-1 rounded-2xl border border-porcelain-200 bg-porcelain-100/90 p-1 dark:border-white/[0.08] dark:bg-obsidian-900 sm:rounded-full">
           <button
             onClick={() => setTab("topics")}
             className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition ${
@@ -196,6 +204,16 @@ export function AdminPage({
             }`}
           >
             <KeyRound className="h-3.5 w-3.5" /> 平台账号中心
+          </button>
+          <button
+            onClick={() => setTab("llm")}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition ${
+              tab === "llm"
+                ? "bg-ink-900 text-porcelain-50 shadow-xs dark:bg-ink-50 dark:text-obsidian-950"
+                : "text-ink-600 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100"
+            }`}
+          >
+            <Cpu className="h-3.5 w-3.5" /> 大模型配置
           </button>
           <button
             onClick={() => setTab("pipeline")}
@@ -462,9 +480,48 @@ export function AdminPage({
         </div>
       )}
 
-      {/* TAB 3: PIPELINE */}
+      {/* TAB 3: LLM SETTINGS */}
+      {tab === "llm" && <AdminLlmSettings onToast={showToast} />}
+
+      {/* TAB 4: PIPELINE */}
       {tab === "pipeline" && (
         <div className="space-y-6">
+          {llmConfig && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-porcelain-200/90 bg-white px-5 py-3.5 text-xs shadow-2xs dark:border-white/[0.08] dark:bg-obsidian-900/80 dark:shadow-none">
+              <div className="flex flex-wrap items-center gap-2 text-ink-600 dark:text-ink-300">
+                <Cpu className="h-4 w-4 text-garnet-600 dark:text-garnet-400" />
+                <span>当前 AI 模型：</span>
+                <span className="font-mono font-semibold text-ink-900 dark:text-ink-50">
+                  {llmConfig.model}
+                </span>
+                <span>·</span>
+                <span>
+                  思考模式：
+                  {llmConfig.thinking_mode === "enabled"
+                    ? "已启用"
+                    : llmConfig.thinking_mode === "disabled"
+                      ? "已关闭"
+                      : "跟随默认"}
+                </span>
+                <span>·</span>
+                <span
+                  className={
+                    llmConfig.has_api_key
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "font-medium text-garnet-600 dark:text-garnet-400"
+                  }
+                >
+                  {llmConfig.has_api_key ? "API Key 就绪" : "未配置 API Key"}
+                </span>
+              </div>
+              <button
+                onClick={() => setTab("llm")}
+                className="rounded-full border border-porcelain-200 bg-porcelain-50 px-3 py-1 text-[11px] font-medium text-ink-700 transition hover:border-garnet-500/40 hover:text-garnet-700 dark:border-white/10 dark:bg-obsidian-850 dark:text-ink-200"
+              >
+                前往配置大模型
+              </button>
+            </div>
+          )}
           {dashboard && (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-2xl border border-porcelain-200/90 bg-white p-5 shadow-2xs dark:border-white/[0.08] dark:bg-obsidian-900/80 dark:shadow-none">

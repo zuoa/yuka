@@ -9,7 +9,7 @@ os.environ["YUKA_SECRET_KEY"] = "test-secret-key-for-unit-tests-123456"
 os.environ["YUKA_REDIS_URL"] = "redis://127.0.0.1:6399/15"
 
 from app.config import get_settings  # noqa: E402
-from app.core.db import init_db, reset_db_state  # noqa: E402
+from app.core.db import get_engine, init_db, reset_db_state  # noqa: E402
 from app.core.redis import reset_memory_cache  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.providers.registry import register_default_providers  # noqa: E402
@@ -27,4 +27,5 @@ async def app_client():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         yield client
+    await get_engine().dispose()
     reset_db_state()

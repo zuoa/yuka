@@ -8,11 +8,17 @@ from openai import AsyncOpenAI
 from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import get_settings
 from app.models.sync_run import SyncRun
 from app.models.topic import Topic, TopicVideo
 from app.models.video import Video
 from app.providers.bilibili.provider import format_timestamp, parse_duration_to_seconds
+from app.services.llm_config_service import (
+    build_chat_completion_kwargs,
+    build_llm_client,
+    extract_reasoning_and_content,
+    get_llm_config,
+    strip_think_tags,
+)
 
 logger = logging.getLogger("yuka.services.summary")
 
@@ -52,19 +58,8 @@ CHUNK_MAP_PROMPT = (
 )
 
 
-def _get_llm_client() -> AsyncOpenAI:
-    settings = get_settings()
-    if not settings.llm_api_key:
-        raise RuntimeError("未配置 YUKA_LLM_API_KEY，无法调用 AI 总结")
-    return AsyncOpenAI(
-        api_key=settings.llm_api_key,
-        base_url=settings.llm_base_url,
-        timeout=settings.llm_timeout,
-    )
-
-
 def clean_summary_text(text: str) -> str:
-    cleaned = (text or "").strip()
+    cleaned = strip_think_tags(text or "")
     for pat in _SUMMARY_BOILERPLATE_PATTERNS:
         cleaned = pat.sub("", cleaned).strip()
     return cleaned
@@ -78,7 +73,7 @@ def compute_highlight_count(duration_sec: int | None) -> int:
 
 
 def extract_json_object(raw: str) -> dict[str, Any] | None:
-    text = (raw or "").strip()
+    text = strip_think_tags(raw or "")
     if not text:
         return None
     if text.startswith("```"):
@@ -254,22 +249,22 @@ async def summarize_video(
     video.summary_status = "summarizing"
     await session.commit()
 
-    settings = get_settings()
-    client = llm_client or _get_llm_client()
+    config = await get_llm_config(session)
     page_no = int((video.platform_meta or {}).get("page_no") or 1)
     highlight_count = compute_highlight_count(video.duration_sec)
     topic_override = await _find_topic_prompt_override(session, video.id)
     extra_instruction = f"\n话题专属要求：{topic_override}\n" if topic_override else ""
 
     try:
+        client = llm_client or build_llm_client(config)
         chunks = chunk_subtitle_text(video.subtitle_plain, MAX_DIRECT_SUBTITLE_CHARS)
         effective_subtitle = video.subtitle_plain
         if len(chunks) > 1:
             # Map stage: summarize each chunk while preserving timestamps
             mapped_parts: list[str] = []
             for idx, chunk in enumerate(chunks[:6], start=1):
-                map_resp = await client.chat.completions.create(
-                    model=settings.llm_model,
+                map_kwargs = build_chat_completion_kwargs(
+                    config,
                     messages=[
                         {
                             "role": "user",
@@ -278,9 +273,10 @@ async def summarize_video(
                             ),
                         }
                     ],
-                    max_tokens=450,
+                    max_tokens=config.map_max_tokens,
                 )
-                part_text = (map_resp.choices[0].message.content or "").strip()
+                map_resp = await client.chat.completions.create(**map_kwargs)
+                part_text, _ = extract_reasoning_and_content(map_resp.choices[0].message)
                 if part_text:
                     mapped_parts.append(f"=== 分段 {idx} ===\n{part_text}")
             effective_subtitle = "\n\n".join(mapped_parts)
@@ -291,12 +287,13 @@ async def summarize_video(
             title=video.title,
             subtitle=effective_subtitle[:MAX_DIRECT_SUBTITLE_CHARS],
         )
-        resp = await client.chat.completions.create(
-            model=settings.llm_model,
+        reduce_kwargs = build_chat_completion_kwargs(
+            config,
             messages=[{"role": "user", "content": prompt}],
-            max_tokens=900,
+            max_tokens=config.max_tokens,
         )
-        raw_output = resp.choices[0].message.content or ""
+        resp = await client.chat.completions.create(**reduce_kwargs)
+        raw_output, _ = extract_reasoning_and_content(resp.choices[0].message)
         teaser, summary, highlights, tags = parse_summary_payload(
             raw_output, default_page=page_no, max_highlights=highlight_count
         )
@@ -310,7 +307,7 @@ async def summarize_video(
     video.ai_summary = summary
     video.ai_highlights = highlights
     video.ai_tags = tags
-    video.ai_model = settings.llm_model
+    video.ai_model = config.model
     video.summary_status = "done"
     await session.commit()
     return "done"

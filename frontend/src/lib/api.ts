@@ -1,6 +1,11 @@
 import type {
   DryRunResult,
   GlobalSearchResp,
+  LlmConfig,
+  LlmConfigUpdatePayload,
+  LlmModelsResult,
+  LlmTestPayload,
+  LlmTestResult,
   PaginatedVideos,
   PipelineDashboard,
   PlatformAccount,
@@ -170,6 +175,28 @@ export const api = {
   deleteAccount: (accountId: number) =>
     request<{ deleted: boolean }>(`/api/admin/accounts/${accountId}`, {
       method: "DELETE",
+    }),
+
+  // LLM Settings
+  getLlmSettings: () => request<LlmConfig>("/api/admin/settings/llm"),
+  updateLlmSettings: (payload: LlmConfigUpdatePayload) =>
+    request<LlmConfig>("/api/admin/settings/llm", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  resetLlmSettings: () =>
+    request<LlmConfig>("/api/admin/settings/llm", {
+      method: "DELETE",
+    }),
+  testLlmSettings: (payload: LlmTestPayload) =>
+    request<LlmTestResult>("/api/admin/settings/llm/test", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  fetchLlmModels: (payload: { base_url?: string; api_key?: string | null; timeout?: number }) =>
+    request<LlmModelsResult>("/api/admin/settings/llm/models", {
+      method: "POST",
+      body: JSON.stringify(payload),
     }),
 
   // Pipeline & Runs
