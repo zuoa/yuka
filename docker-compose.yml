@@ -46,8 +46,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    ports:
-      - "${YUKA_API_PORT:-8000}:8000"
 
   worker:
     image: ghcr.io/zuoa/yuka-backend:${YUKA_IMAGE_TAG:-latest}
