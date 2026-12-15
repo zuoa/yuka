@@ -13,6 +13,7 @@ from app.services.llm_config_service import (
     create_llm_completion,
     extract_reasoning_and_content,
     extract_responses_output,
+    format_llm_error,
     mask_api_key,
     normalize_llm_endpoint,
     test_llm_connection as probe_llm_connection,
@@ -456,3 +457,125 @@ async def test_responses_api_direct_and_auto_fallback(app_client):
         assert len(fake_direct.responses.calls) == 1
         assert fake_direct.responses.calls[0]["max_output_tokens"] == 256
         assert fake_direct.responses.calls[0]["extra_body"] == {"reasoning": {"effort": "low"}}
+
+
+def test_format_llm_error_includes_url_and_raw_text():
+    import httpx
+    import openai
+
+    req = httpx.Request("POST", "https://vip-sg.freemodel.dev/v1/responses")
+    resp = httpx.Response(400, request=req, text="Stream must be set to true")
+    err = openai.BadRequestError("Error code: 400", response=resp, body=None)
+    formatted = format_llm_error(err)
+    assert "HTTP 400" in formatted
+    assert "https://vip-sg.freemodel.dev/v1/responses" in formatted
+    assert "Stream must be set to true" in formatted
+
+
+class _FakeAsyncEventStream:
+    def __init__(self, events: list[dict]):
+        self._events = list(events)
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self):
+        if not self._events:
+            raise StopAsyncIteration
+        return self._events.pop(0)
+
+
+@pytest.mark.asyncio
+async def test_responses_api_codex_400_streaming_adaptation():
+    calls: list[dict] = []
+
+    class _CodexStrictResponses:
+        async def create(self, **kwargs):
+            calls.append(dict(kwargs))
+            if "max_output_tokens" in kwargs:
+                raise _FakeHttpError("Unsupported parameter: max_output_tokens", 400)
+            if not kwargs.get("stream"):
+                raise _FakeHttpError("Stream must be set to true", 400)
+            if kwargs.get("store") is not False:
+                raise _FakeHttpError("Store must be set to false", 400)
+            return _FakeAsyncEventStream(
+                [
+                    {"type": "response.reasoning_summary_text.delta", "delta": "推理步骤"},
+                    {"type": "response.output_text.delta", "delta": "O"},
+                    {"type": "response.output_text.delta", "delta": "K"},
+                    {
+                        "type": "response.completed",
+                        "response": {
+                            "model": kwargs["model"],
+                            "output": [
+                                {
+                                    "type": "reasoning",
+                                    "summary": [{"type": "summary_text", "text": "推理步骤"}],
+                                },
+                                {
+                                    "type": "message",
+                                    "content": [{"type": "output_text", "text": "OK"}],
+                                },
+                            ],
+                        },
+                    },
+                ]
+            )
+
+    fake_client = SimpleNamespace(responses=_CodexStrictResponses())
+    cfg = ResolvedLlmConfig(
+        base_url="https://vip-sg.freemodel.dev/v1/responses",
+        api_key="sk-test",
+        model="gpt-5-codex",
+        api_format="responses",
+    )
+    res = await create_llm_completion(
+        fake_client,  # type: ignore[arg-type]
+        cfg,
+        messages=[{"role": "user", "content": "请仅回复 OK"}],
+        max_tokens=64,
+    )
+    assert res.content == "OK"
+    assert res.reasoning == "推理步骤"
+    assert res.api_format_used == "responses"
+    assert res.effective_params.get("stream") is True
+    assert len(calls) == 4
+    assert calls[-1]["stream"] is True
+    assert calls[-1]["store"] is False
+    assert "max_output_tokens" not in calls[-1]
+    assert calls[-1]["instructions"]
+
+
+@pytest.mark.asyncio
+async def test_responses_api_opaque_400_falls_back_to_codex_profile():
+    calls: list[dict] = []
+
+    class _Opaque400Responses:
+        async def create(self, **kwargs):
+            calls.append(dict(kwargs))
+            if not kwargs.get("stream") or kwargs.get("store") is not False:
+                raise _FakeHttpError("Error code: 400", 400)
+            return _FakeAsyncEventStream(
+                [
+                    {"type": "response.output_text.delta", "delta": "OK"},
+                ]
+            )
+
+    fake_client = SimpleNamespace(responses=_Opaque400Responses())
+    cfg = ResolvedLlmConfig(
+        base_url="https://vip-sg.freemodel.dev/v1/responses",
+        api_key="sk-test",
+        model="gpt-5-codex",
+        api_format="responses",
+    )
+    res = await create_llm_completion(
+        fake_client,  # type: ignore[arg-type]
+        cfg,
+        messages=[{"role": "user", "content": "ping"}],
+        max_tokens=64,
+    )
+    assert res.content == "OK"
+    assert len(calls) == 2
+    assert calls[1]["stream"] is True
+    assert calls[1]["store"] is False
+    assert calls[1]["input"][0]["content"][0]["type"] == "input_text"

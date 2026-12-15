@@ -233,10 +233,9 @@ def build_responses_kwargs(
     kwargs: dict[str, Any] = {
         "model": config.model,
         "input": input_items,
+        "instructions": "\n\n".join(instructions_parts) if instructions_parts else "You are a helpful assistant.",
         "max_output_tokens": max_tokens if max_tokens is not None else config.max_tokens,
     }
-    if instructions_parts:
-        kwargs["instructions"] = "\n\n".join(instructions_parts)
     if config.temperature is not None:
         kwargs["temperature"] = config.temperature
 
@@ -336,7 +335,7 @@ def _should_fallback_to_responses(exc: Exception) -> bool:
     status_code = getattr(exc, "status_code", None)
     if status_code in (404, 405, 501):
         return True
-    msg = str(exc).lower()
+    msg = format_llm_error(exc).lower()
     if any(
         hint in msg
         for hint in (
@@ -378,6 +377,188 @@ async def _call_chat_completions(
     )
 
 
+def format_llm_error(exc: Exception) -> str:
+    """Extract full HTTP status, target URL, and raw response body from OpenAI/HTTP errors."""
+    status_code = getattr(exc, "status_code", None)
+    resp = getattr(exc, "response", None)
+    if status_code is None and resp is not None:
+        status_code = getattr(resp, "status_code", None)
+
+    parts: list[str] = []
+    if status_code is not None:
+        url_part = ""
+        req = getattr(resp, "request", None) if resp is not None else None
+        if req is not None:
+            url_part = f" ({req.method} {req.url})"
+        parts.append(f"HTTP {status_code}{url_part}")
+
+    body = getattr(exc, "body", None)
+    raw_text = ""
+    if resp is not None:
+        try:
+            raw_text = (resp.text or "").strip()
+        except Exception:
+            raw_text = ""
+
+    if body:
+        parts.append(str(body))
+    elif raw_text:
+        parts.append(raw_text[:1000])
+    else:
+        err_str = str(exc).strip()
+        if err_str and (not parts or err_str not in parts[0]):
+            parts.append(err_str)
+
+    return " - ".join(parts) if parts else repr(exc)
+
+
+def _to_canonical_responses_input(input_items: Any) -> Any:
+    if not isinstance(input_items, list):
+        return input_items
+    converted: list[dict[str, Any]] = []
+    for item in input_items:
+        if not isinstance(item, dict):
+            converted.append(item)
+            continue
+        content = item.get("content")
+        role = str(item.get("role") or "user")
+        if isinstance(content, str):
+            converted.append(
+                {
+                    "type": "message",
+                    "role": role,
+                    "content": [{"type": "input_text", "text": content}],
+                }
+            )
+        else:
+            converted.append(item)
+    return converted
+
+
+async def _call_responses_stream(
+    client: AsyncOpenAI,
+    kwargs: dict[str, Any],
+    default_model: str,
+) -> tuple[str, str, str]:
+    stream_kwargs = {**kwargs, "stream": True}
+    stream = await client.responses.create(**stream_kwargs)
+    if not hasattr(stream, "__aiter__"):
+        content, reasoning = extract_responses_output(stream)
+        return content, reasoning, str(_get_field(stream, "model") or default_model)
+
+    text_deltas: list[str] = []
+    reasoning_deltas: list[str] = []
+    completed_resp: Any = None
+    returned_model = default_model
+
+    async for event in stream:
+        ev_type = str(_get_field(event, "type") or "")
+        if ev_type == "response.output_text.delta":
+            delta = _get_field(event, "delta")
+            if isinstance(delta, str):
+                text_deltas.append(delta)
+        elif ev_type in (
+            "response.reasoning_summary_text.delta",
+            "response.reasoning_text.delta",
+        ):
+            delta = _get_field(event, "delta")
+            if isinstance(delta, str):
+                reasoning_deltas.append(delta)
+        elif ev_type in ("response.completed", "response.done"):
+            completed_resp = _get_field(event, "response")
+            if completed_resp is not None:
+                m = _get_field(completed_resp, "model")
+                if m:
+                    returned_model = str(m)
+        elif ev_type in ("response.failed", "error"):
+            err_obj = _get_field(event, "error") or _get_field(
+                _get_field(event, "response"), "error"
+            )
+            raise RuntimeError(f"Responses stream failed: {err_obj}")
+
+    if completed_resp is not None:
+        c_text, c_reasoning = extract_responses_output(completed_resp)
+        if c_text or c_reasoning:
+            return (
+                c_text or strip_think_tags("".join(text_deltas)),
+                c_reasoning or "".join(reasoning_deltas).strip(),
+                returned_model,
+            )
+
+    raw_text = "".join(text_deltas)
+    inline_thinks = [m.strip() for m in _THINK_TAG_RE.findall(raw_text) if m.strip()]
+    all_reasoning = ["".join(reasoning_deltas).strip(), *inline_thinks]
+    reasoning_str = "\n\n".join(r for r in all_reasoning if r)
+    return strip_think_tags(raw_text), reasoning_str, returned_model
+
+
+def _adapt_responses_kwargs_for_400(
+    kwargs: dict[str, Any],
+    err_lower: str,
+    *,
+    use_stream: bool,
+    tried_codex_profile: bool,
+) -> tuple[bool, bool, bool]:
+    """Adjust Responses API kwargs based on a 400 error message.
+
+    Returns `(changed, new_use_stream, new_tried_codex_profile)`.
+    """
+    changed = False
+    new_stream = use_stream
+
+    if not new_stream and "stream" in err_lower and any(
+        w in err_lower for w in ("true", "required", "must", "only", "support")
+    ):
+        new_stream = True
+        changed = True
+
+    if "store" in err_lower and "false" in err_lower and kwargs.get("store") is not False:
+        kwargs["store"] = False
+        changed = True
+
+    if "max_output_tokens" in err_lower and "max_output_tokens" in kwargs:
+        kwargs.pop("max_output_tokens", None)
+        changed = True
+
+    if "temperature" in err_lower and "temperature" in kwargs:
+        kwargs.pop("temperature", None)
+        changed = True
+
+    if ("input_text" in err_lower or ("content" in err_lower and "array" in err_lower)) and isinstance(
+        kwargs.get("input"), list
+    ):
+        converted = _to_canonical_responses_input(kwargs["input"])
+        if converted != kwargs["input"]:
+            kwargs["input"] = converted
+            changed = True
+
+    if ("reasoning" in err_lower or "effort" in err_lower) and isinstance(
+        kwargs.get("extra_body"), dict
+    ):
+        extra = dict(kwargs["extra_body"])
+        if "reasoning" in extra:
+            extra.pop("reasoning", None)
+            if extra:
+                kwargs["extra_body"] = extra
+            else:
+                kwargs.pop("extra_body", None)
+            changed = True
+
+    if changed:
+        return True, new_stream, tried_codex_profile
+
+    # Opaque 400 (e.g., Codex-backed /v1/responses relay returning bare 400):
+    # try once with Codex-compatible streaming profile (stream=True, store=False, no max_output_tokens)
+    if not tried_codex_profile:
+        kwargs["store"] = False
+        kwargs.pop("max_output_tokens", None)
+        kwargs.pop("temperature", None)
+        kwargs["input"] = _to_canonical_responses_input(kwargs.get("input"))
+        return True, True, True
+
+    return False, new_stream, tried_codex_profile
+
+
 async def _call_responses(
     client: AsyncOpenAI,
     config: ResolvedLlmConfig,
@@ -386,16 +567,57 @@ async def _call_responses(
     max_tokens: int | None = None,
 ) -> LlmCallResult:
     kwargs = build_responses_kwargs(config, messages=messages, max_tokens=max_tokens)
-    resp = await client.responses.create(**kwargs)
-    content, reasoning = extract_responses_output(resp)
-    returned_model = _get_field(resp, "model") or config.model
-    return LlmCallResult(
-        content=content,
-        reasoning=reasoning,
-        model=returned_model,
-        api_format_used="responses",
-        effective_params=dict(kwargs.get("extra_body") or {}),
-    )
+    use_stream = False
+    tried_codex_profile = False
+    first_exc: Exception | None = None
+
+    for _ in range(5):
+        try:
+            if use_stream:
+                content, reasoning, returned_model = await _call_responses_stream(
+                    client, kwargs, config.model
+                )
+            else:
+                resp = await client.responses.create(**kwargs)
+                content, reasoning = extract_responses_output(resp)
+                returned_model = str(_get_field(resp, "model") or config.model)
+            effective_params = dict(kwargs.get("extra_body") or {})
+            if use_stream:
+                effective_params["stream"] = True
+            return LlmCallResult(
+                content=content,
+                reasoning=reasoning,
+                model=returned_model,
+                api_format_used="responses",
+                effective_params=effective_params,
+            )
+        except Exception as exc:
+            status_code = getattr(exc, "status_code", None)
+            if status_code is None and getattr(exc, "response", None) is not None:
+                status_code = getattr(exc.response, "status_code", None)
+            if status_code != 400:
+                raise
+            if first_exc is None:
+                first_exc = exc
+            err_lower = format_llm_error(exc).lower()
+            changed, use_stream, tried_codex_profile = _adapt_responses_kwargs_for_400(
+                kwargs,
+                err_lower,
+                use_stream=use_stream,
+                tried_codex_profile=tried_codex_profile,
+            )
+            if not changed:
+                raise first_exc from None
+            logger.info(
+                "Retrying Responses API for %s with adapted kwargs (stream=%s, keys=%s)",
+                config.base_url,
+                use_stream,
+                sorted(kwargs.keys()),
+            )
+
+    if first_exc is not None:
+        raise first_exc
+    raise RuntimeError("Responses API call failed after retries")
 
 
 async def create_llm_completion(
@@ -683,14 +905,15 @@ async def test_llm_connection(
         )
     except Exception as exc:
         latency_ms = int((time.perf_counter() - started) * 1000)
-        logger.warning("LLM connectivity test failed: %s", exc)
+        detail = format_llm_error(exc)
+        logger.warning("LLM connectivity test failed: %s", detail)
         return LlmTestResult(
             ok=False,
             latency_ms=latency_ms,
             model=config.model,
             api_format_used=primary_format,
             effective_params=fallback_params,
-            error=str(exc),
+            error=detail,
         )
 
 
@@ -714,5 +937,6 @@ async def fetch_llm_models(
         model_ids = sorted({m.id for m in getattr(resp, "data", []) if getattr(m, "id", None)})
         return LlmModelsResult(models=model_ids)
     except Exception as exc:
-        logger.warning("Failed to fetch model list from %s: %s", config.base_url, exc)
-        return LlmModelsResult(models=[], error=str(exc))
+        detail = format_llm_error(exc)
+        logger.warning("Failed to fetch model list from %s: %s", config.base_url, detail)
+        return LlmModelsResult(models=[], error=detail)
