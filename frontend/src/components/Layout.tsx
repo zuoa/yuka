@@ -16,6 +16,7 @@ import {
 import { api } from "../lib/api";
 import { type ThemeMode, useTheme } from "../lib/theme";
 import type { TopicSummary } from "../types";
+import { BrandLogo } from "./BrandLogo";
 import { TopicIcon } from "./TopicIcon";
 
 interface LayoutProps {
@@ -87,28 +88,8 @@ export function Layout({
                 <Menu className="h-5 w-5" />
               </button>
 
-              <Link to="/" className="group flex items-center gap-2.5">
-                <span className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-garnet-600 text-porcelain-50 shadow-sm shadow-garnet-600/25 transition-transform duration-200 group-hover:scale-105 dark:bg-garnet-500 dark:shadow-garnet-500/20">
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="h-4 w-4 fill-none stroke-current"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <polygon points="12 3 21 12 12 21 3 12" />
-                    <circle cx="12" cy="12" r="2.2" className="fill-champagne-200 stroke-none" />
-                  </svg>
-                </span>
-                <div className="flex items-baseline gap-2">
-                  <span className="font-display text-[25px] italic leading-none tracking-tight text-ink-900 dark:text-ink-50">
-                    Yuka
-                  </span>
-                  <span className="hidden font-mono text-[10px] uppercase tracking-[0.22em] text-ink-400 dark:text-ink-500 sm:inline">
-                    Archive
-                  </span>
-                </div>
+              <Link to="/" className="group flex items-center">
+                <BrandLogo />
               </Link>
             </div>
 
@@ -265,7 +246,7 @@ export function Layout({
         <div className="fixed inset-0 z-50 flex md:hidden">
           <div className="flex w-72 flex-col border-r border-porcelain-200 bg-porcelain-50 shadow-2xl dark:border-white/10 dark:bg-obsidian-950">
             <div className="flex h-16 items-center justify-between border-b border-porcelain-200 px-4 dark:border-white/[0.07]">
-              <span className="font-display text-2xl italic text-ink-900 dark:text-ink-50">Yuka</span>
+              <BrandLogo size="sm" />
               <button
                 onClick={() => setMobileMenuOpen(false)}
                 className="rounded-lg p-1.5 text-ink-500 hover:bg-porcelain-200/70 dark:text-ink-400 dark:hover:bg-white/[0.06]"
