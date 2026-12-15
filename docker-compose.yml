@@ -1,0 +1,81 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: yuka-postgres
+    restart: unless-stopped
+    environment:
+      TZ: ${YUKA_TIMEZONE:-Asia/Shanghai}
+      POSTGRES_USER: ${POSTGRES_USER:-yuka}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yuka_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-yuka}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-yuka} -d ${POSTGRES_DB:-yuka}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: yuka-redis
+    restart: unless-stopped
+    environment:
+      TZ: ${YUKA_TIMEZONE:-Asia/Shanghai}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    image: ghcr.io/zuoa/yuka-backend:${YUKA_IMAGE_TAG:-latest}
+    container_name: yuka-api
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TZ: ${YUKA_TIMEZONE:-Asia/Shanghai}
+      YUKA_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-yuka}:${POSTGRES_PASSWORD:-yuka_secret}@postgres:5432/${POSTGRES_DB:-yuka}
+      YUKA_REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${YUKA_API_PORT:-8000}:8000"
+
+  worker:
+    image: ghcr.io/zuoa/yuka-backend:${YUKA_IMAGE_TAG:-latest}
+    container_name: yuka-worker
+    command: ["arq", "app.workers.arq_worker.WorkerSettings"]
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TZ: ${YUKA_TIMEZONE:-Asia/Shanghai}
+      YUKA_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-yuka}:${POSTGRES_PASSWORD:-yuka_secret}@postgres:5432/${POSTGRES_DB:-yuka}
+      YUKA_REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    image: ghcr.io/zuoa/yuka-web:${YUKA_IMAGE_TAG:-latest}
+    container_name: yuka-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${YUKA_WEB_PORT:-3000}:80"
+
+volumes:
+  pg_data:
+  redis_data:

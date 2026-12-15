@@ -1,0 +1,522 @@
+import { useEffect, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { FlaskConical, Loader2, Save, X } from "lucide-react";
+import { api } from "../lib/api";
+import type { DryRunResult, PlatformMeta, TopicRuleConfig, TopicSummary } from "../types";
+
+interface TopicRuleEditorModalProps {
+  open: boolean;
+  topic?: TopicSummary | null;
+  platforms: PlatformMeta[];
+  onClose: () => void;
+}
+
+const ACCENT_PRESETS = [
+  "#6366f1",
+  "#ec4899",
+  "#f59e0b",
+  "#10b981",
+  "#06b6d4",
+  "#8b5cf6",
+  "#ef4444",
+];
+
+function linesToList(text: string): string[] {
+  return text
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function linesToGroups(text: string): string[][] {
+  return text
+    .split("\n")
+    .map((line) =>
+      line
+        .split(/[+,，]+/)
+        .map((t) => t.trim())
+        .filter(Boolean)
+    )
+    .filter((g) => g.length > 0);
+}
+
+function groupsToLines(groups: string[][]): string {
+  return (groups || []).map((g) => g.join(" + ")).join("\n");
+}
+
+export function TopicRuleEditorModal({
+  open,
+  topic,
+  platforms,
+  onClose,
+}: TopicRuleEditorModalProps) {
+  const qc = useQueryClient();
+  const isEdit = Boolean(topic);
+
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [description, setDescription] = useState("");
+  const [icon, setIcon] = useState("🎬");
+  const [accentColor, setAccentColor] = useState("#6366f1");
+  const [syncIntervalMin, setSyncIntervalMin] = useState(30);
+  const [enabled, setEnabled] = useState(true);
+  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(["bilibili"]);
+  const [queriesText, setQueriesText] = useState("");
+  const [maxPages, setMaxPages] = useState(3);
+  const [includeGroupsText, setIncludeGroupsText] = useState("");
+  const [excludeKeywordsText, setExcludeKeywordsText] = useState("");
+  const [blockedAuthorsText, setBlockedAuthorsText] = useState("");
+  const [minDurationSec, setMinDurationSec] = useState<string>("");
+  const [minViews, setMinViews] = useState<string>("");
+  const [aiPromptOverride, setAiPromptOverride] = useState("");
+  const [dryRunResult, setDryRunResult] = useState<DryRunResult | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    setError("");
+    setDryRunResult(null);
+    if (topic) {
+      setName(topic.name);
+      setSlug(topic.slug);
+      setDescription(topic.description);
+      setIcon(topic.icon || "🎬");
+      setAccentColor(topic.accent_color || "#6366f1");
+      setSyncIntervalMin(topic.sync_interval_min || 30);
+      setEnabled(topic.enabled);
+      setSelectedPlatforms(topic.rule_config.platforms?.length ? topic.rule_config.platforms : ["bilibili"]);
+      const firstSearch = topic.rule_config.sources?.find((s) => s.type === "keyword_search");
+      setQueriesText((firstSearch?.queries || []).join("\n"));
+      setMaxPages(firstSearch?.max_pages || 3);
+      setIncludeGroupsText(groupsToLines(topic.rule_config.filters?.include_groups || []));
+      setExcludeKeywordsText((topic.rule_config.filters?.exclude_keywords || []).join("\n"));
+      setBlockedAuthorsText((topic.rule_config.filters?.blocked_author_names || []).join("\n"));
+      setMinDurationSec(
+        topic.rule_config.filters?.min_duration_sec != null
+          ? String(topic.rule_config.filters.min_duration_sec)
+          : ""
+      );
+      setMinViews(
+        topic.rule_config.filters?.min_views != null
+          ? String(topic.rule_config.filters.min_views)
+          : ""
+      );
+      setAiPromptOverride(topic.ai_prompt_override || "");
+    } else {
+      setName("");
+      setSlug("");
+      setDescription("");
+      setIcon("🎬");
+      setAccentColor("#6366f1");
+      setSyncIntervalMin(30);
+      setEnabled(true);
+      setSelectedPlatforms(["bilibili"]);
+      setQueriesText("");
+      setMaxPages(3);
+      setIncludeGroupsText("");
+      setExcludeKeywordsText("");
+      setBlockedAuthorsText("");
+      setMinDurationSec("");
+      setMinViews("");
+      setAiPromptOverride("");
+    }
+  }, [open, topic]);
+
+  const buildRuleConfig = (): TopicRuleConfig => {
+    const queries = linesToList(queriesText);
+    return {
+      platforms: selectedPlatforms.length ? selectedPlatforms : ["bilibili"],
+      sources: queries.length
+        ? [
+            {
+              type: "keyword_search",
+              queries,
+              author_ids: [],
+              order: "pubdate",
+              max_pages: Math.max(1, Math.min(20, Number(maxPages) || 3)),
+            },
+          ]
+        : [],
+      filters: {
+        include_groups: linesToGroups(includeGroupsText),
+        include_fields: ["title", "description", "tags"],
+        exclude_keywords: linesToList(excludeKeywordsText),
+        exclude_regex: [],
+        blocked_author_ids: [],
+        blocked_author_names: linesToList(blockedAuthorsText),
+        min_duration_sec: minDurationSec.trim() ? Number(minDurationSec) : null,
+        max_duration_sec: null,
+        min_views: minViews.trim() ? Number(minViews) : null,
+        published_within_days: null,
+      },
+      pipeline: {
+        auto_fetch_subtitle: true,
+        auto_summarize: true,
+        fallback_asr: false,
+      },
+    };
+  };
+
+  const dryRunMut = useMutation({
+    mutationFn: () => api.dryRunRule(buildRuleConfig(), topic?.id ?? null),
+    onSuccess: (res) => {
+      setDryRunResult(res);
+      setError("");
+    },
+    onError: (e: Error) => setError(e.message),
+  });
+
+  const saveMut = useMutation({
+    mutationFn: async () => {
+      const rule_config = buildRuleConfig();
+      if (isEdit && topic) {
+        return api.updateTopic(topic.id, {
+          name: name.trim(),
+          description: description.trim(),
+          icon: icon.trim() || "🎬",
+          accent_color: accentColor,
+          sync_interval_min: syncIntervalMin,
+          enabled,
+          rule_config,
+          ai_prompt_override: aiPromptOverride.trim(),
+        });
+      }
+      return api.createTopic({
+        slug: slug.trim().toLowerCase(),
+        name: name.trim(),
+        description: description.trim(),
+        icon: icon.trim() || "🎬",
+        accent_color: accentColor,
+        sync_interval_min: syncIntervalMin,
+        enabled,
+        sort_order: 0,
+        rule_config,
+        ai_prompt_override: aiPromptOverride.trim(),
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["topics"] });
+      qc.invalidateQueries({ queryKey: ["topic"] });
+      qc.invalidateQueries({ queryKey: ["topic-videos"] });
+      onClose();
+    },
+    onError: (e: Error) => setError(e.message),
+  });
+
+  if (!open) return null;
+
+  const togglePlatform = (pid: string) => {
+    setSelectedPlatforms((prev) =>
+      prev.includes(pid) ? prev.filter((p) => p !== pid) : [...prev, pid]
+    );
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 shadow-2xl"
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-6 py-4">
+          <h3 className="text-base font-semibold text-zinc-100">
+            {isEdit ? `编辑主题：${topic?.name}` : "新建聚合主题"}
+          </h3>
+          <button
+            onClick={onClose}
+            className="rounded-lg p-1 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+          {error && (
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-300">
+              {error}
+            </div>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs text-zinc-400">主题名称 *</label>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="如：电饭宝直播切片 / AI 工具实战"
+                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-zinc-400">
+                URL 标识 slug *（小写字母/数字/连字符）
+              </label>
+              <input
+                value={slug}
+                disabled={isEdit}
+                onChange={(e) => setSlug(e.target.value)}
+                placeholder="如：dfb-slices"
+                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3.5 py-2 font-mono text-sm text-zinc-100 outline-none focus:border-indigo-500 disabled:opacity-50"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs text-zinc-400">简介</label>
+              <input
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="一句话介绍该主题聚合的内容方向"
+                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-zinc-400">图标 Emoji</label>
+              <input
+                value={icon}
+                onChange={(e) => setIcon(e.target.value)}
+                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/[0.06] bg-zinc-950/60 p-3.5">
+            <div>
+              <div className="mb-1.5 text-xs text-zinc-400">主题强调色</div>
+              <div className="flex items-center gap-2">
+                {ACCENT_PRESETS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setAccentColor(c)}
+                    className={`h-6 w-6 rounded-full transition ${
+                      accentColor === c ? "ring-2 ring-white ring-offset-2 ring-offset-zinc-950" : ""
+                    }`}
+                    style={{ backgroundColor: c }}
+                  />
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="mb-1.5 text-xs text-zinc-400">启用视频源平台</div>
+              <div className="flex flex-wrap gap-2">
+                {platforms.map((p) => {
+                  const active = selectedPlatforms.includes(p.platform_id);
+                  return (
+                    <button
+                      key={p.platform_id}
+                      type="button"
+                      disabled={!p.implemented}
+                      onClick={() => togglePlatform(p.platform_id)}
+                      className={`rounded-lg border px-3 py-1 text-xs font-medium transition ${
+                        active
+                          ? "border-indigo-500 bg-indigo-500/20 text-indigo-200"
+                          : "border-white/10 bg-zinc-900 text-zinc-400"
+                      } disabled:cursor-not-allowed disabled:opacity-40`}
+                    >
+                      {p.display_name} {!p.implemented && "(即将支持)"}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Recall + Filter rules */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-300">
+                搜索召回关键词（每行一个，用于向平台发起搜索）
+              </label>
+              <textarea
+                rows={4}
+                value={queriesText}
+                onChange={(e) => setQueriesText(e.target.value)}
+                placeholder={"电饭宝\n电饭宝OoO"}
+                className="w-full rounded-xl border border-white/10 bg-zinc-950 p-3 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-300">
+                包含规则组（每行代表 OR，同一行用 + 分隔表示 AND）
+              </label>
+              <textarea
+                rows={4}
+                value={includeGroupsText}
+                onChange={(e) => setIncludeGroupsText(e.target.value)}
+                placeholder={"电饭宝\nClaude + 教程"}
+                className="w-full rounded-xl border border-white/10 bg-zinc-950 p-3 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-300">
+                排除关键词（每行一个，命中标题/简介/标签/作者即隐藏）
+              </label>
+              <textarea
+                rows={3}
+                value={excludeKeywordsText}
+                onChange={(e) => setExcludeKeywordsText(e.target.value)}
+                placeholder={"广告\n卖课\n搬运"}
+                className="w-full rounded-xl border border-white/10 bg-zinc-950 p-3 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-300">
+                屏蔽作者 / UP 主（每行一个完整昵称）
+              </label>
+              <textarea
+                rows={3}
+                value={blockedAuthorsText}
+                onChange={(e) => setBlockedAuthorsText(e.target.value)}
+                placeholder="营销搬运号"
+                className="w-full rounded-xl border border-white/10 bg-zinc-950 p-3 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-4">
+            <div>
+              <label className="mb-1 block text-xs text-zinc-400">每次搜最大页数</label>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={maxPages}
+                onChange={(e) => setMaxPages(Number(e.target.value))}
+                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-zinc-400">同步周期(分钟)</label>
+              <input
+                type="number"
+                min={5}
+                max={1440}
+                value={syncIntervalMin}
+                onChange={(e) => setSyncIntervalMin(Number(e.target.value))}
+                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-zinc-400">最小时长(秒)</label>
+              <input
+                type="number"
+                min={0}
+                value={minDurationSec}
+                onChange={(e) => setMinDurationSec(e.target.value)}
+                placeholder="不限"
+                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-zinc-400">最低播放量</label>
+              <input
+                type="number"
+                min={0}
+                value={minViews}
+                onChange={(e) => setMinViews(e.target.value)}
+                placeholder="不限"
+                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs text-zinc-400">
+              主题专属 AI 总结侧重点（可选，如“侧重提炼梗与搞笑瞬间”或“侧重提炼技术结论与工具清单”）
+            </label>
+            <input
+              value={aiPromptOverride}
+              onChange={(e) => setAiPromptOverride(e.target.value)}
+              placeholder="留空则使用系统默认通用视频编辑 Prompt"
+              className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 outline-none focus:border-indigo-500"
+            />
+          </div>
+
+          {/* Dry Run Preview Panel */}
+          {dryRunResult && (
+            <div className="rounded-xl border border-indigo-500/25 bg-indigo-500/[0.06] p-4 text-xs">
+              <div className="flex flex-wrap items-center gap-4 font-medium text-indigo-200">
+                <span>本地视频扫描：{dryRunResult.total_scanned} 条</span>
+                <span className="text-emerald-300">命中展示：{dryRunResult.matched_count} 条</span>
+                <span className="text-zinc-400">不匹配/排除：{dryRunResult.excluded_count} 条</span>
+              </div>
+              {dryRunResult.newly_matched.length > 0 && (
+                <div className="mt-2.5">
+                  <div className="text-[11px] text-emerald-300">将新增归入示例：</div>
+                  <ul className="mt-1 space-y-0.5 text-zinc-300">
+                    {dryRunResult.newly_matched.slice(0, 5).map((item) => (
+                      <li key={item.video_id} className="truncate">
+                        + {item.title} ({item.author_name})
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {dryRunResult.newly_excluded.length > 0 && (
+                <div className="mt-2.5">
+                  <div className="text-[11px] text-rose-300">将被移出/排除示例：</div>
+                  <ul className="mt-1 space-y-0.5 text-zinc-400">
+                    {dryRunResult.newly_excluded.slice(0, 5).map((item) => (
+                      <li key={item.video_id} className="truncate">
+                        - {item.title}（{item.reason}）
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-between border-t border-white/[0.08] px-6 py-4">
+          <button
+            type="button"
+            disabled={dryRunMut.isPending}
+            onClick={() => dryRunMut.mutate()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-2 text-xs font-medium text-indigo-200 transition hover:bg-indigo-500/20 disabled:opacity-50"
+          >
+            {dryRunMut.isPending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <FlaskConical className="h-3.5 w-3.5" />
+            )}
+            规则试运行（Dry Run）
+          </button>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border border-white/10 px-4 py-2 text-xs font-medium text-zinc-300 hover:bg-white/[0.05]"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              disabled={saveMut.isPending || !name.trim() || (!isEdit && !slug.trim())}
+              onClick={() => saveMut.mutate()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-400 disabled:opacity-40"
+            >
+              {saveMut.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              保存主题规则
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
