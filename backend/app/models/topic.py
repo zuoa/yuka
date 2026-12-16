@@ -64,4 +64,5 @@ class TopicVideo(Base):
 
     __table_args__ = (
         Index("idx_topic_videos_topic_excluded_pinned", "topic_id", "is_excluded", "is_pinned"),
+        Index("idx_topic_videos_video_excluded", "video_id", "is_excluded"),
     )

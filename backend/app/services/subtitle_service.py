@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.redis import bump_public_cache_version
 from app.models.sync_run import SyncRun
 from app.models.topic import TopicVideo
 from app.models.video import Video
@@ -54,6 +55,8 @@ async def fetch_subtitle_for_video(session: AsyncSession, video_id: int) -> str:
         video.subtitle_segments = [seg.to_dict() for seg in result.segments]
         video.subtitle_plain = result.plain_text
     await session.commit()
+    if result.status == "fetched":
+        await bump_public_cache_version()
     return result.status
 
 

@@ -8,6 +8,7 @@ from openai import AsyncOpenAI
 from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.redis import bump_public_cache_version
 from app.models.sync_run import SyncRun
 from app.models.topic import Topic, TopicVideo
 from app.models.video import Video
@@ -307,6 +308,7 @@ async def summarize_video(
     video.ai_model = config.model
     video.summary_status = "done"
     await session.commit()
+    await bump_public_cache_version()
     return "done"
 
 

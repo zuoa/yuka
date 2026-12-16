@@ -130,3 +130,61 @@ async def test_topics_crud_dry_run_and_search(app_client):
     acc = imp.json()
     assert acc["has_cookie"] is True
     assert acc["has_refresh_token"] is True
+
+
+@pytest.mark.asyncio
+async def test_public_cache_isolation_and_invalidation(app_client):
+    # Login as admin and create two topics
+    login = await app_client.post("/api/admin/login", json={"password": "test-admin-pass"})
+    assert login.status_code == 200
+
+    for slug, name, kw in [
+        ("topic-a", "话题A", "关键词A"),
+        ("topic-b", "话题B", "关键词B"),
+    ]:
+        res = await app_client.post(
+            "/api/topics",
+            json={
+                "slug": slug,
+                "name": name,
+                "ai_prompt_override": f"secret-prompt-{slug}",
+                "rule_config": {
+                    "platforms": ["bilibili"],
+                    "filters": {"include_groups": [[kw]]},
+                },
+            },
+        )
+        assert res.status_code == 201
+
+    # Admin GET /api/topics must NOT be public-cached and returns internal fields
+    admin_list = await app_client.get("/api/topics")
+    assert admin_list.status_code == 200
+    assert admin_list.headers.get("cache-control") == "private, no-store"
+    assert len(admin_list.json()) == 2
+    assert admin_list.json()[0]["ai_prompt_override"] == "secret-prompt-topic-a"
+
+    # Logout to test anonymous public caching
+    await app_client.post("/api/admin/logout")
+
+    pub_1 = await app_client.get("/api/topics")
+    assert pub_1.status_code == 200
+    assert "public" in pub_1.headers.get("cache-control", "")
+    assert len(pub_1.json()) == 2
+    assert pub_1.json()[0]["ai_prompt_override"] == ""
+
+    # Second anonymous GET hits public cache and preserves headers & stripped internal fields
+    pub_2 = await app_client.get("/api/topics")
+    assert pub_2.status_code == 200
+    assert "public" in pub_2.headers.get("cache-control", "")
+    assert pub_2.json() == pub_1.json()
+
+    # Admin updates topic name -> invalidates public cache version immediately
+    await app_client.post("/api/admin/login", json={"password": "test-admin-pass"})
+    topic_a_id = pub_1.json()[0]["id"]
+    upd = await app_client.patch(f"/api/topics/{topic_a_id}", json={"name": "话题A-更新"})
+    assert upd.status_code == 200
+
+    await app_client.post("/api/admin/logout")
+    pub_3 = await app_client.get("/api/topics")
+    assert pub_3.status_code == 200
+    assert pub_3.json()[0]["name"] == "话题A-更新"

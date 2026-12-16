@@ -1,9 +1,13 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
+from fastapi.responses import JSONResponse
 from sqlalchemy import desc, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
-from app.api.topics import serialize_video_out
+from app.api.deps import is_admin_request
+from app.api.topics import PRIVATE_CACHE_CONTROL, PUBLIC_CACHE_CONTROL, serialize_video_out
 from app.core.db import get_db
+from app.core.redis import public_cache_get_json, public_cache_set_json
 from app.models.topic import Topic, TopicVideo
 from app.models.video import Video
 
@@ -29,11 +33,21 @@ def _extract_subtitle_snippet(subtitle_plain: str, query: str) -> str:
 
 @router.get("")
 async def global_search(
+    response: Response,
     q: str = Query(..., min_length=1, max_length=120),
     limit: int = Query(default=15, ge=1, le=50),
+    is_admin: bool = Depends(is_admin_request),
     session: AsyncSession = Depends(get_db),
-) -> dict:
+):
     keyword = q.strip()
+    if not is_admin:
+        cached = await public_cache_get_json("search", (keyword, limit))
+        if cached is not None:
+            return JSONResponse(
+                content=cached,
+                headers={"Cache-Control": PUBLIC_CACHE_CONTROL},
+            )
+
     pat = f"%{keyword}%"
 
     topics = (
@@ -51,6 +65,7 @@ async def global_search(
     videos = (
         await session.scalars(
             select(Video)
+            .options(defer(Video.subtitle_segments))
             .where(
                 or_(
                     Video.title.ilike(pat),
@@ -84,11 +99,11 @@ async def global_search(
     video_hits = []
     for v in videos:
         serialized = serialize_video_out(v, topic_slugs=slug_map.get(v.id, []))
-        item = serialized.model_dump()
+        item = serialized.model_dump(mode="json")
         item["subtitle_snippet"] = _extract_subtitle_snippet(v.subtitle_plain or "", keyword)
         video_hits.append(item)
 
-    return {
+    payload = {
         "query": keyword,
         "topics": [
             {
@@ -103,3 +118,9 @@ async def global_search(
         ],
         "videos": video_hits,
     }
+    if not is_admin:
+        await public_cache_set_json("search", (keyword, limit), payload, ttl_seconds=30)
+        response.headers["Cache-Control"] = PUBLIC_CACHE_CONTROL
+    else:
+        response.headers["Cache-Control"] = PRIVATE_CACHE_CONTROL
+    return payload

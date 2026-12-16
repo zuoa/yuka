@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.redis import bump_public_cache_version
 from app.models.sync_run import SyncRun
 from app.models.topic import Topic, TopicVideo
 from app.models.video import Video
@@ -237,5 +238,6 @@ async def sync_topic(session: AsyncSession, topic_id: int) -> dict:
     run.error_message = "; ".join(error_messages[:5])
     run.finished_at = now
     await session.commit()
+    await bump_public_cache_version()
 
     return {"status": run.status, **run.stats}

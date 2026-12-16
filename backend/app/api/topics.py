@@ -1,12 +1,19 @@
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from sqlalchemy import desc, func, or_, select
+from sqlalchemy import case, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from app.api.deps import is_admin_request, require_admin
 from app.core.db import get_db, get_session_factory
+from app.core.redis import (
+    bump_public_cache_version,
+    public_cache_get_json,
+    public_cache_set_json,
+)
 from app.models.topic import Topic, TopicVideo
 from app.models.video import Video
 from app.providers.registry import registry
@@ -100,101 +107,179 @@ def serialize_video_out(
     )
 
 
-async def _build_topic_summary(
-    session: AsyncSession, topic: Topic, *, include_internal: bool = False
-) -> TopicSummaryOut:
+PUBLIC_CACHE_CONTROL = "public, max-age=30, stale-while-revalidate=60"
+PRIVATE_CACHE_CONTROL = "private, no-store"
+
+
+async def _build_topic_summaries_batch(
+    session: AsyncSession, topics: list[Topic], *, include_internal: bool = False
+) -> list[TopicSummaryOut]:
+    if not topics:
+        return []
+
+    topic_ids = [t.id for t in topics]
     cutoff_24h = datetime.now(timezone.utc) - timedelta(hours=24)
 
-    total_count = (
-        await session.scalar(
-            select(func.count())
-            .select_from(TopicVideo)
-            .where(TopicVideo.topic_id == topic.id, TopicVideo.is_excluded == False)  # noqa: E712
-        )
-        or 0
-    )
-    recent_count = (
-        await session.scalar(
-            select(func.count())
+    # Single aggregated query for all topic counts (eliminates 3N per-topic COUNT queries)
+    counts_rows = (
+        await session.execute(
+            select(
+                TopicVideo.topic_id,
+                func.count().label("total_count"),
+                func.coalesce(
+                    func.sum(case((Video.published_at >= cutoff_24h, 1), else_=0)),
+                    0,
+                ).label("recent_count"),
+                func.coalesce(
+                    func.sum(case((Video.summary_status == "done", 1), else_=0)),
+                    0,
+                ).label("summary_ready_count"),
+            )
             .select_from(TopicVideo)
             .join(Video, Video.id == TopicVideo.video_id)
             .where(
-                TopicVideo.topic_id == topic.id,
+                TopicVideo.topic_id.in_(topic_ids),
                 TopicVideo.is_excluded == False,  # noqa: E712
-                Video.published_at >= cutoff_24h,
             )
-        )
-        or 0
-    )
-    summary_ready_count = (
-        await session.scalar(
-            select(func.count())
-            .select_from(TopicVideo)
-            .join(Video, Video.id == TopicVideo.video_id)
-            .where(
-                TopicVideo.topic_id == topic.id,
-                TopicVideo.is_excluded == False,  # noqa: E712
-                Video.summary_status == "done",
-            )
-        )
-        or 0
-    )
-
-    preview_rows = (
-        await session.scalars(
-            select(Video)
-            .join(TopicVideo, TopicVideo.video_id == Video.id)
-            .where(TopicVideo.topic_id == topic.id, TopicVideo.is_excluded == False)  # noqa: E712
-            .order_by(desc(TopicVideo.is_pinned), desc(Video.published_at), desc(Video.id))
-            .limit(4)
+            .group_by(TopicVideo.topic_id)
         )
     ).all()
 
-    thumbs = [
-        TopicPreviewThumb(
-            video_id=v.id,
-            cover_url=v.cover_url,
-            title=v.title,
-            platform=v.platform,
+    counts_map: dict[int, tuple[int, int, int]] = {
+        int(row.topic_id): (
+            int(row.total_count or 0),
+            int(row.recent_count or 0),
+            int(row.summary_ready_count or 0),
         )
-        for v in preview_rows
-    ]
-    latest_teaser = next((v.ai_teaser or v.ai_summary for v in preview_rows if v.summary_status == "done" and (v.ai_teaser or v.ai_summary)), "")
+        for row in counts_rows
+    }
 
-    cfg = parse_rule_config(topic.rule_config)
-    return TopicSummaryOut(
-        id=topic.id,
-        slug=topic.slug,
-        name=topic.name,
-        description=topic.description,
-        icon=topic.icon,
-        accent_color=topic.accent_color,
-        enabled=topic.enabled,
-        sort_order=topic.sort_order,
-        sync_interval_min=topic.sync_interval_min,
-        last_synced_at=topic.last_synced_at,
-        video_count=int(total_count),
-        recent_24h_count=int(recent_count),
-        summary_ready_count=int(summary_ready_count),
-        platforms=cfg.platforms,
-        preview_thumbs=thumbs,
-        latest_teaser=latest_teaser[:100],
-        rule_config=cfg if include_internal else TopicRuleConfig(platforms=cfg.platforms),
-        ai_prompt_override=topic.ai_prompt_override if include_internal else "",
+    # Single window-function query for top 4 preview videos per topic (lightweight columns only)
+    rn = (
+        func.row_number()
+        .over(
+            partition_by=TopicVideo.topic_id,
+            order_by=(
+                desc(TopicVideo.is_pinned),
+                desc(Video.published_at),
+                desc(Video.id),
+            ),
+        )
+        .label("rn")
     )
+    ranked_subq = (
+        select(
+            TopicVideo.topic_id.label("topic_id"),
+            Video.id.label("video_id"),
+            Video.cover_url.label("cover_url"),
+            Video.title.label("title"),
+            Video.platform.label("platform"),
+            Video.summary_status.label("summary_status"),
+            Video.ai_teaser.label("ai_teaser"),
+            Video.ai_summary.label("ai_summary"),
+            rn,
+        )
+        .join(Video, Video.id == TopicVideo.video_id)
+        .where(
+            TopicVideo.topic_id.in_(topic_ids),
+            TopicVideo.is_excluded == False,  # noqa: E712
+        )
+        .subquery()
+    )
+    preview_rows = (
+        await session.execute(
+            select(ranked_subq)
+            .where(ranked_subq.c.rn <= 4)
+            .order_by(ranked_subq.c.topic_id.asc(), ranked_subq.c.rn.asc())
+        )
+    ).all()
+
+    preview_map: dict[int, list] = {}
+    for row in preview_rows:
+        preview_map.setdefault(int(row.topic_id), []).append(row)
+
+    results: list[TopicSummaryOut] = []
+    for topic in topics:
+        total_count, recent_count, summary_ready_count = counts_map.get(topic.id, (0, 0, 0))
+        rows = preview_map.get(topic.id, [])
+        thumbs = [
+            TopicPreviewThumb(
+                video_id=int(v.video_id),
+                cover_url=v.cover_url or "",
+                title=v.title or "",
+                platform=v.platform or "",
+            )
+            for v in rows
+        ]
+        latest_teaser = next(
+            (
+                (v.ai_teaser or v.ai_summary or "")
+                for v in rows
+                if v.summary_status == "done" and (v.ai_teaser or v.ai_summary)
+            ),
+            "",
+        )
+        cfg = parse_rule_config(topic.rule_config)
+        results.append(
+            TopicSummaryOut(
+                id=topic.id,
+                slug=topic.slug,
+                name=topic.name,
+                description=topic.description,
+                icon=topic.icon,
+                accent_color=topic.accent_color,
+                enabled=topic.enabled,
+                sort_order=topic.sort_order,
+                sync_interval_min=topic.sync_interval_min,
+                last_synced_at=topic.last_synced_at,
+                video_count=total_count,
+                recent_24h_count=recent_count,
+                summary_ready_count=summary_ready_count,
+                platforms=cfg.platforms,
+                preview_thumbs=thumbs,
+                latest_teaser=latest_teaser[:100],
+                rule_config=cfg if include_internal else TopicRuleConfig(platforms=cfg.platforms),
+                ai_prompt_override=topic.ai_prompt_override if include_internal else "",
+            )
+        )
+    return results
+
+
+async def _build_topic_summary(
+    session: AsyncSession, topic: Topic, *, include_internal: bool = False
+) -> TopicSummaryOut:
+    return (await _build_topic_summaries_batch(session, [topic], include_internal=include_internal))[0]
 
 
 @router.get("", response_model=list[TopicSummaryOut])
 async def list_topics(
+    response: Response,
     include_disabled: bool = Query(default=False),
     is_admin: bool = Depends(is_admin_request),
     session: AsyncSession = Depends(get_db),
-) -> list[TopicSummaryOut]:
+):
+    use_public_cache = not is_admin and not include_disabled
+    if use_public_cache:
+        cached = await public_cache_get_json("topics:list", ())
+        if cached is not None:
+            return JSONResponse(
+                content=cached,
+                headers={"Cache-Control": PUBLIC_CACHE_CONTROL},
+            )
+
     stmt = select(Topic).order_by(Topic.sort_order.asc(), Topic.id.asc())
     if not (include_disabled and is_admin):
         stmt = stmt.where(Topic.enabled == True)  # noqa: E712
-    topics = (await session.scalars(stmt)).all()
-    return [await _build_topic_summary(session, t, include_internal=is_admin) for t in topics]
+    topics = list((await session.scalars(stmt)).all())
+    result = await _build_topic_summaries_batch(session, topics, include_internal=is_admin)
+
+    if use_public_cache:
+        payload = [item.model_dump(mode="json") for item in result]
+        await public_cache_set_json("topics:list", (), payload, ttl_seconds=45)
+        response.headers["Cache-Control"] = PUBLIC_CACHE_CONTROL
+    else:
+        response.headers["Cache-Control"] = PRIVATE_CACHE_CONTROL
+    return result
 
 
 @router.post("", response_model=TopicSummaryOut, status_code=status.HTTP_201_CREATED)
@@ -223,6 +308,7 @@ async def create_topic(
     await session.commit()
     await session.refresh(topic)
     await recompute_topic_links(session, topic)
+    await bump_public_cache_version()
     return await _build_topic_summary(session, topic, include_internal=True)
 
 
@@ -243,13 +329,31 @@ async def preview_topic_rule(
 @router.get("/{slug}", response_model=TopicSummaryOut)
 async def get_topic(
     slug: str,
+    response: Response,
     is_admin: bool = Depends(is_admin_request),
     session: AsyncSession = Depends(get_db),
-) -> TopicSummaryOut:
+):
+    if not is_admin:
+        cached = await public_cache_get_json("topics:detail", (slug,))
+        if cached is not None:
+            return JSONResponse(
+                content=cached,
+                headers={"Cache-Control": PUBLIC_CACHE_CONTROL},
+            )
+
     topic = await session.scalar(select(Topic).where(Topic.slug == slug))
     if topic is None:
         raise HTTPException(status_code=404, detail="话题不存在")
-    return await _build_topic_summary(session, topic, include_internal=is_admin)
+    result = await _build_topic_summary(session, topic, include_internal=is_admin)
+
+    if not is_admin:
+        await public_cache_set_json(
+            "topics:detail", (slug,), result.model_dump(mode="json"), ttl_seconds=45
+        )
+        response.headers["Cache-Control"] = PUBLIC_CACHE_CONTROL
+    else:
+        response.headers["Cache-Control"] = PRIVATE_CACHE_CONTROL
+    return result
 
 
 @router.patch("/{topic_id}", response_model=TopicSummaryOut)
@@ -276,6 +380,7 @@ async def update_topic(
     if rules_changed:
         await recompute_topic_links(session, topic)
 
+    await bump_public_cache_version()
     return await _build_topic_summary(session, topic, include_internal=True)
 
 
@@ -290,6 +395,7 @@ async def delete_topic(
         raise HTTPException(status_code=404, detail="话题不存在")
     await session.delete(topic)
     await session.commit()
+    await bump_public_cache_version()
     return {"deleted": True, "topic_id": topic_id}
 
 
@@ -325,6 +431,7 @@ async def trigger_topic_sync(
 @router.get("/{slug}/videos", response_model=PaginatedVideosOut)
 async def list_topic_videos(
     slug: str,
+    response: Response,
     page: int = Query(default=1, ge=1),
     per_page: int = Query(default=24, ge=1, le=100),
     platform: str = Query(default=""),
@@ -335,13 +442,25 @@ async def list_topic_videos(
     include_excluded: bool = Query(default=False),
     is_admin: bool = Depends(is_admin_request),
     session: AsyncSession = Depends(get_db),
-) -> PaginatedVideosOut:
+):
+    use_public_cache = not is_admin and not include_excluded
+    cache_key_parts = (slug, page, per_page, platform, status_filter, q.strip(), sort, days)
+    if use_public_cache:
+        cached = await public_cache_get_json("topics:videos", cache_key_parts)
+        if cached is not None:
+            return JSONResponse(
+                content=cached,
+                headers={"Cache-Control": PUBLIC_CACHE_CONTROL},
+            )
+
     topic = await session.scalar(select(Topic).where(Topic.slug == slug))
     if topic is None:
         raise HTTPException(status_code=404, detail="话题不存在")
 
+    # Defer large subtitle columns not used by list cards to cut DB I/O and memory
     base_stmt = (
         select(Video, TopicVideo)
+        .options(defer(Video.subtitle_plain), defer(Video.subtitle_segments))
         .join(TopicVideo, TopicVideo.video_id == Video.id)
         .where(TopicVideo.topic_id == topic.id)
     )
@@ -396,13 +515,21 @@ async def list_topic_videos(
 
     items = [serialize_video_out(video, link, [topic.slug]) for video, link in rows]
     total_pages = (total + per_page - 1) // per_page if total else 0
-    return PaginatedVideosOut(
+    result = PaginatedVideosOut(
         items=items,
         total=total,
         page=page,
         per_page=per_page,
         total_pages=total_pages,
     )
+    if use_public_cache:
+        await public_cache_set_json(
+            "topics:videos", cache_key_parts, result.model_dump(mode="json"), ttl_seconds=30
+        )
+        response.headers["Cache-Control"] = PUBLIC_CACHE_CONTROL
+    else:
+        response.headers["Cache-Control"] = PRIVATE_CACHE_CONTROL
+    return result
 
 
 @router.patch("/{topic_id}/videos/{video_id}")
@@ -428,6 +555,7 @@ async def override_topic_video(
             link.is_excluded = False
             link.exclude_reason = ""
     await session.commit()
+    await bump_public_cache_version()
     return {
         "topic_id": topic_id,
         "video_id": video_id,

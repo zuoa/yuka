@@ -75,6 +75,12 @@ async def init_db() -> None:
             await conn.execute(text("SELECT pg_advisory_xact_lock(884210912)"))
             await conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
         await conn.run_sync(Base.metadata.create_all)
+        await conn.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS idx_topic_videos_video_excluded "
+                "ON topic_videos (video_id, is_excluded)"
+            )
+        )
         if conn.dialect.name == "postgresql":
             await conn.execute(
                 text(

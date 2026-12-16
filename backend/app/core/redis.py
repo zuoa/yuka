@@ -1,4 +1,6 @@
 import asyncio
+import hashlib
+import json
 import logging
 import time
 from typing import Any
@@ -109,3 +111,48 @@ async def platform_rate_limit(platform: str, min_interval_seconds: float) -> Non
 def reset_memory_cache() -> None:
     _memory_kv.clear()
     _memory_rate_locks.clear()
+
+
+PUBLIC_CACHE_VERSION_KEY = "yuka:public_cache:ver"
+
+
+async def get_public_cache_version() -> str:
+    ver = await cache_get(PUBLIC_CACHE_VERSION_KEY)
+    return ver or "1"
+
+
+async def bump_public_cache_version() -> int:
+    return await cache_incr(PUBLIC_CACHE_VERSION_KEY)
+
+
+def _build_public_cache_key(version: str, namespace: str, key_parts: tuple[Any, ...]) -> str:
+    raw = json.dumps(key_parts, ensure_ascii=False, separators=(",", ":"), default=str)
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
+    return f"yuka:pub:v{version}:{namespace}:{digest}"
+
+
+async def public_cache_get_json(namespace: str, key_parts: tuple[Any, ...]) -> Any | None:
+    version = await get_public_cache_version()
+    key = _build_public_cache_key(version, namespace, key_parts)
+    cached = await cache_get(key)
+    if cached is None:
+        return None
+    try:
+        return json.loads(cached)
+    except Exception:
+        return None
+
+
+async def public_cache_set_json(
+    namespace: str,
+    key_parts: tuple[Any, ...],
+    payload: Any,
+    ttl_seconds: int = 30,
+) -> None:
+    version = await get_public_cache_version()
+    key = _build_public_cache_key(version, namespace, key_parts)
+    try:
+        serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=str)
+    except Exception:
+        return
+    await cache_set(key, serialized, ttl_seconds=ttl_seconds)

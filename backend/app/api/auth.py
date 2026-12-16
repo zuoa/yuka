@@ -38,5 +38,6 @@ async def admin_logout(response: Response) -> dict:
 
 
 @router.get("/me")
-async def admin_me(is_admin: bool = Depends(is_admin_request)) -> dict:
+async def admin_me(response: Response, is_admin: bool = Depends(is_admin_request)) -> dict:
+    response.headers["Cache-Control"] = "private, no-store"
     return {"authenticated": is_admin}

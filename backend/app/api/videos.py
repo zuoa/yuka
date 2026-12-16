@@ -1,10 +1,16 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
-from sqlalchemy import select
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
+from fastapi.responses import JSONResponse
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import require_admin
-from app.api.topics import serialize_video_out
+from app.api.deps import is_admin_request, require_admin
+from app.api.topics import PRIVATE_CACHE_CONTROL, PUBLIC_CACHE_CONTROL, serialize_video_out
 from app.core.db import get_db, get_session_factory
+from app.core.redis import (
+    bump_public_cache_version,
+    public_cache_get_json,
+    public_cache_set_json,
+)
 from app.models.topic import Topic, TopicVideo
 from app.models.video import Video
 from app.schemas.video import TranscriptSegmentOut, VideoDetailOut
@@ -18,8 +24,18 @@ router = APIRouter(prefix="/api/videos", tags=["videos"])
 @router.get("/{video_id}", response_model=VideoDetailOut)
 async def get_video_detail(
     video_id: int,
+    response: Response,
+    is_admin: bool = Depends(is_admin_request),
     session: AsyncSession = Depends(get_db),
-) -> VideoDetailOut:
+):
+    if not is_admin:
+        cached = await public_cache_get_json("videos:detail", (video_id,))
+        if cached is not None:
+            return JSONResponse(
+                content=cached,
+                headers={"Cache-Control": PUBLIC_CACHE_CONTROL},
+            )
+
     video = await session.get(Video, video_id)
     if video is None:
         raise HTTPException(status_code=404, detail="视频不存在")
@@ -46,12 +62,20 @@ async def get_video_detail(
         for seg in (video.subtitle_segments or [])
         if isinstance(seg, dict) and seg.get("text")
     ]
-    return VideoDetailOut(
+    result = VideoDetailOut(
         **base.model_dump(),
         subtitle_segments=segments,
         subtitle_plain=video.subtitle_plain or "",
         platform_meta=dict(video.platform_meta or {}),
     )
+    if not is_admin:
+        await public_cache_set_json(
+            "videos:detail", (video_id,), result.model_dump(mode="json"), ttl_seconds=60
+        )
+        response.headers["Cache-Control"] = PUBLIC_CACHE_CONTROL
+    else:
+        response.headers["Cache-Control"] = PRIVATE_CACHE_CONTROL
+    return result
 
 
 @router.post("/{video_id}/click")
@@ -59,12 +83,16 @@ async def record_video_click(
     video_id: int,
     session: AsyncSession = Depends(get_db),
 ) -> dict:
-    video = await session.get(Video, video_id)
-    if video is None:
+    new_count = await session.scalar(
+        update(Video)
+        .where(Video.id == video_id)
+        .values(click_count=func.coalesce(Video.click_count, 0) + 1)
+        .returning(Video.click_count)
+    )
+    if new_count is None:
         raise HTTPException(status_code=404, detail="视频不存在")
-    video.click_count = int(video.click_count or 0) + 1
     await session.commit()
-    return {"video_id": video_id, "click_count": video.click_count}
+    return {"video_id": video_id, "click_count": int(new_count)}
 
 
 async def _bg_fetch_subtitle(video_id: int) -> None:
@@ -131,4 +159,5 @@ async def delete_video(
         raise HTTPException(status_code=404, detail="视频不存在")
     await session.delete(video)
     await session.commit()
+    await bump_public_cache_version()
     return {"deleted": True, "video_id": video_id}
