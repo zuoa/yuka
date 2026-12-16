@@ -3,7 +3,17 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import accounts, auth, jobs, platforms, search, settings as settings_api, topics, videos
+from app.api import (
+    accounts,
+    auth,
+    jobs,
+    open_api,
+    platforms,
+    search,
+    settings as settings_api,
+    topics,
+    videos,
+)
 from app.config import get_settings
 from app.core.db import init_db
 from app.core.redis import close_redis
@@ -49,6 +59,7 @@ def create_app() -> FastAPI:
     app.include_router(accounts.router)
     app.include_router(settings_api.router)
     app.include_router(jobs.router)
+    app.include_router(open_api.router)
 
     return app
 

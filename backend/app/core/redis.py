@@ -118,7 +118,7 @@ PUBLIC_CACHE_VERSION_KEY = "yuka:public_cache:ver"
 
 async def get_public_cache_version() -> str:
     ver = await cache_get(PUBLIC_CACHE_VERSION_KEY)
-    return ver or "1"
+    return ver or "0"
 
 
 async def bump_public_cache_version() -> int:
